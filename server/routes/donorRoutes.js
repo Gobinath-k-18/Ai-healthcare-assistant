@@ -16,18 +16,19 @@ const router = express.Router();
 // Public donor search
 router.get("/", searchDonors);
 
-// Donor-only routes
+// Patient and donor can view donor profile
 router.get(
   "/profile",
   protect,
-  authorizeRoles("donor"),
+  authorizeRoles("patient", "donor"),
   getMyDonorProfile
 );
 
+// Patient and donor can create/update donor profile
 router.put(
   "/profile",
   protect,
-  authorizeRoles("donor"),
+  authorizeRoles("patient", "donor"),
   saveDonorProfile
 );
 

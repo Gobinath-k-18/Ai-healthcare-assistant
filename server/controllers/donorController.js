@@ -1,6 +1,6 @@
 const Donor = require("../models/Donor");
 
-// Create or update logged-in donor profile
+// Create or update logged-in user's donor profile
 const saveDonorProfile = async (req, res) => {
   try {
     const {
@@ -13,10 +13,62 @@ const saveDonorProfile = async (req, res) => {
       isAvailable,
     } = req.body;
 
-    if (!age || !gender || !bloodGroup || !phone || !location) {
+    if (
+      !age ||
+      !gender ||
+      !bloodGroup ||
+      !phone ||
+      !location
+    ) {
       return res.status(400).json({
         success: false,
-        message: "Age, gender, blood group, phone and location are required",
+        message:
+          "Age, gender, blood group, phone and location are required",
+      });
+    }
+
+    const numericAge = Number(age);
+
+    if (
+      Number.isNaN(numericAge) ||
+      numericAge < 18 ||
+      numericAge > 65
+    ) {
+      return res.status(400).json({
+        success: false,
+        message:
+          "Donor age must be between 18 and 65",
+      });
+    }
+
+    const validBloodGroups = [
+      "A+",
+      "A-",
+      "B+",
+      "B-",
+      "AB+",
+      "AB-",
+      "O+",
+      "O-",
+    ];
+
+    if (!validBloodGroups.includes(bloodGroup)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid blood group",
+      });
+    }
+
+    const validGenders = [
+      "male",
+      "female",
+      "other",
+    ];
+
+    if (!validGenders.includes(gender)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid gender",
       });
     }
 
@@ -26,21 +78,24 @@ const saveDonorProfile = async (req, res) => {
       },
       {
         $set: {
-          age,
+          age: numericAge,
           gender,
           bloodGroup,
-          phone,
-          location,
+          phone: phone.trim(),
+          location: location.trim(),
           lastDonationDate: lastDonationDate || null,
           isAvailable:
-            typeof isAvailable === "boolean" ? isAvailable : true,
+            typeof isAvailable === "boolean"
+              ? isAvailable
+              : true,
         },
+
         $setOnInsert: {
           user: req.user._id,
         },
       },
       {
-        returnDocument: "after",
+        new: true,
         upsert: true,
         runValidators: true,
       }
@@ -48,11 +103,15 @@ const saveDonorProfile = async (req, res) => {
 
     return res.status(200).json({
       success: true,
-      message: "Donor profile saved successfully",
+      message:
+        "Donor profile saved successfully",
       donor,
     });
   } catch (error) {
-    console.error("Save donor profile error:", error.message);
+    console.error(
+      "Save donor profile error:",
+      error
+    );
 
     if (error.name === "ValidationError") {
       return res.status(400).json({
@@ -61,14 +120,23 @@ const saveDonorProfile = async (req, res) => {
       });
     }
 
+    if (error.code === 11000) {
+      return res.status(400).json({
+        success: false,
+        message:
+          "A donor profile already exists for this account",
+      });
+    }
+
     return res.status(500).json({
       success: false,
-      message: "Server error while saving donor profile",
+      message:
+        "Server error while saving donor profile",
     });
   }
 };
 
-// Get logged-in donor profile
+// Get logged-in user's donor profile
 const getMyDonorProfile = async (req, res) => {
   try {
     const donor = await Donor.findOne({
@@ -87,9 +155,15 @@ const getMyDonorProfile = async (req, res) => {
       donor,
     });
   } catch (error) {
+    console.error(
+      "Get donor profile error:",
+      error
+    );
+
     return res.status(500).json({
       success: false,
-      message: "Server error while fetching donor profile",
+      message:
+        "Server error while fetching donor profile",
     });
   }
 };
@@ -97,7 +171,11 @@ const getMyDonorProfile = async (req, res) => {
 // Public donor search
 const searchDonors = async (req, res) => {
   try {
-    const { bloodGroup, location } = req.query;
+    const {
+      bloodGroup,
+      location,
+      verified,
+    } = req.query;
 
     const filter = {
       isAvailable: true,
@@ -109,9 +187,13 @@ const searchDonors = async (req, res) => {
 
     if (location) {
       filter.location = {
-        $regex: location,
+        $regex: location.trim(),
         $options: "i",
       };
+    }
+
+    if (verified === "true") {
+      filter.isVerified = true;
     }
 
     const donors = await Donor.find(filter)
@@ -122,6 +204,7 @@ const searchDonors = async (req, res) => {
       .sort({
         isVerified: -1,
         totalDonations: -1,
+        createdAt: -1,
       });
 
     return res.status(200).json({
@@ -130,11 +213,15 @@ const searchDonors = async (req, res) => {
       donors,
     });
   } catch (error) {
-    console.error("Search donors error:", error.message);
+    console.error(
+      "Search donors error:",
+      error
+    );
 
     return res.status(500).json({
       success: false,
-      message: "Server error while searching donors",
+      message:
+        "Server error while searching donors",
     });
   }
 };

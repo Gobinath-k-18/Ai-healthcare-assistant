@@ -41,14 +41,14 @@ router.patch(
 router.get(
   "/incoming",
   protect,
-  authorizeRoles("donor"),
+  authorizeRoles("patient", "donor"),
   getIncomingRequests
 );
 
 router.patch(
   "/:id/respond",
   protect,
-  authorizeRoles("donor"),
+  authorizeRoles("patient", "donor"),
   respondToBloodRequest
 );
 
