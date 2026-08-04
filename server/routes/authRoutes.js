@@ -4,42 +4,44 @@ const {
   registerUser,
   loginUser,
   getProfile,
+  forgotPassword,
+  resetPassword,
+  changePassword,
 } = require("../controllers/authController");
 
 const {
   protect,
-  authorizeRoles,
 } = require("../middleware/authMiddleware");
 
 const router = express.Router();
 
+// Authentication
 router.post("/register", registerUser);
+
 router.post("/login", loginUser);
 
-router.get("/profile", protect, getProfile);
-
-router.get(
-  "/admin-only",
-  protect,
-  authorizeRoles("admin"),
-  (req, res) => {
-    res.status(200).json({
-      success: true,
-      message: "Welcome Admin",
-    });
-  }
+// Forgot Password
+router.post(
+  "/forgot-password",
+  forgotPassword
 );
 
+// Reset Password
+router.put(
+  "/reset-password/:token",
+  resetPassword
+);
+
+// Logged-in User Profile
 router.get(
-  "/donor-only",
+  "/me",
   protect,
-  authorizeRoles("donor"),
-  (req, res) => {
-    res.status(200).json({
-      success: true,
-      message: "Welcome Donor",
-    });
-  }
+  getProfile
+);
+router.put(
+  "/change-password",
+  protect,
+  changePassword
 );
 
 module.exports = router;

@@ -4,6 +4,7 @@ import {
   useEffect,
   useState,
 } from "react";
+
 import api from "../services/api";
 
 const AuthContext = createContext(null);
@@ -12,68 +13,162 @@ export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
 
+  const saveAuthData = (token, userData) => {
+    if (token) {
+      localStorage.setItem(
+        "healthcare_token",
+        token
+      );
+
+      api.defaults.headers.common.Authorization =
+        `Bearer ${token}`;
+    }
+
+    if (userData) {
+      localStorage.setItem(
+        "healthcare_user",
+        JSON.stringify(userData)
+      );
+    }
+  };
+
+  const clearAuthData = () => {
+    localStorage.removeItem(
+      "healthcare_token"
+    );
+
+    localStorage.removeItem(
+      "healthcare_user"
+    );
+
+    delete api.defaults.headers.common.Authorization;
+
+    setUser(null);
+  };
+
   const fetchProfile = async () => {
     try {
-      const response = await api.get("/auth/profile");
+      const response = await api.get(
+        "/auth/profile"
+      );
 
       const profileUser =
         response.data?.user ||
-        response.data?.data?.user ||
         response.data;
 
+      if (!profileUser) {
+        throw new Error(
+          "Profile user data not received"
+        );
+      }
+
       setUser(profileUser);
+
+      localStorage.setItem(
+        "healthcare_user",
+        JSON.stringify(profileUser)
+      );
+
+      return profileUser;
     } catch (error) {
       console.error(
         "Fetch profile error:",
-        error.response?.data || error.message
+        error.response?.data ||
+          error.message
       );
 
-      localStorage.removeItem("healthcare_token");
-      setUser(null);
-    } finally {
-      setLoading(false);
+      clearAuthData();
+
+      return null;
     }
   };
 
   useEffect(() => {
-    const token = localStorage.getItem("healthcare_token");
+    const initializeAuth = async () => {
+      try {
+        const token =
+          localStorage.getItem(
+            "healthcare_token"
+          );
 
-    if (token) {
-      fetchProfile();
-    } else {
-      setLoading(false);
-    }
+        const storedUser =
+          localStorage.getItem(
+            "healthcare_user"
+          );
+
+        if (!token) {
+          clearAuthData();
+          return;
+        }
+
+        api.defaults.headers.common.Authorization =
+          `Bearer ${token}`;
+
+        if (storedUser) {
+          try {
+            const parsedUser =
+              JSON.parse(storedUser);
+
+            setUser(parsedUser);
+          } catch (error) {
+            console.error(
+              "Stored user parse error:",
+              error
+            );
+
+            localStorage.removeItem(
+              "healthcare_user"
+            );
+          }
+        }
+
+        await fetchProfile();
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    initializeAuth();
   }, []);
 
-  const login = async (email, password) => {
-    const response = await api.post("/auth/login", {
-      email,
-      password,
-    });
+  const login = async (
+    email,
+    password
+  ) => {
+    const response = await api.post(
+      "/auth/login",
+      {
+        email,
+        password,
+      }
+    );
 
     const token =
-      response.data?.token ||
-      response.data?.accessToken ||
-      response.data?.data?.token;
+      response.data?.token;
 
     const loggedInUser =
-      response.data?.user ||
-      response.data?.data?.user;
-
-    console.log("Login response:", response.data);
+      response.data?.user;
 
     if (!token) {
-      throw new Error("Token not received from server");
+      throw new Error(
+        "Authentication token not received"
+      );
     }
 
-    localStorage.setItem("healthcare_token", token);
-    setUser(loggedInUser || null);
+    if (!loggedInUser) {
+      throw new Error(
+        "User information not received"
+      );
+    }
 
-    return {
-      ...response.data,
+    saveAuthData(
       token,
-      user: loggedInUser,
-    };
+      loggedInUser
+    );
+
+    setUser(loggedInUser);
+
+    return response.data;
   };
 
   const register = async (
@@ -82,19 +177,31 @@ export const AuthProvider = ({ children }) => {
     password,
     role
   ) => {
-    const response = await api.post("/auth/register", {
-      name,
-      email,
-      password,
-      role,
-    });
+    const response = await api.post(
+      "/auth/register",
+      {
+        name,
+        email,
+        password,
+        role,
+      }
+    );
 
     return response.data;
   };
 
   const logout = () => {
-    localStorage.removeItem("healthcare_token");
-    setUser(null);
+    clearAuthData();
+  };
+
+  const refreshUser = async () => {
+    setLoading(true);
+
+    try {
+      return await fetchProfile();
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -105,6 +212,7 @@ export const AuthProvider = ({ children }) => {
         login,
         register,
         logout,
+        refreshUser,
         isAuthenticated: Boolean(user),
       }}
     >
@@ -114,7 +222,8 @@ export const AuthProvider = ({ children }) => {
 };
 
 export const useAuth = () => {
-  const context = useContext(AuthContext);
+  const context =
+    useContext(AuthContext);
 
   if (!context) {
     throw new Error(

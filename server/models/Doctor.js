@@ -2,6 +2,13 @@ const mongoose = require("mongoose");
 
 const doctorSchema = new mongoose.Schema(
   {
+    user: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+      unique: true,
+    },
+
     name: {
       type: String,
       required: true,
@@ -46,6 +53,7 @@ const doctorSchema = new mongoose.Schema(
     availableTime: {
       type: String,
       required: true,
+      trim: true,
     },
 
     consultationFee: {
@@ -56,7 +64,7 @@ const doctorSchema = new mongoose.Schema(
 
     isVerified: {
       type: Boolean,
-      default: true,
+      default: false,
     },
   },
   {

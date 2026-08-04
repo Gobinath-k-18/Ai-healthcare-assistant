@@ -14,6 +14,7 @@ const appointmentRoutes = require("./routes/appointmentRoutes");
 const donorRoutes = require("./routes/donorRoutes");
 const bloodRequestRoutes = require("./routes/bloodRequestRoutes");
 const aiRoutes = require("./routes/aiRoutes");
+const emailRoutes = require("./routes/emailRoutes");
 
 
 connectDB();
@@ -38,7 +39,7 @@ app.use("/api/donors", donorRoutes);
 app.use("/api/blood-requests", bloodRequestRoutes);
 app.use("/api/ai", aiRoutes);
 app.use("/api/admin", adminRoutes);
-
+app.use("/api/email", emailRoutes);
 
 const PORT = process.env.PORT || 5000;
 

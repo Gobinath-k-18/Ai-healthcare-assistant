@@ -1,5 +1,25 @@
 const Appointment = require("../models/Appointment");
 const Doctor = require("../models/Doctor");
+const sendEmail = require("../utils/sendEmail");
+
+// Format date for email
+const formatDate = (dateValue) => {
+  if (!dateValue) {
+    return "Not available";
+  }
+
+  const date = new Date(dateValue);
+
+  if (Number.isNaN(date.getTime())) {
+    return "Not available";
+  }
+
+  return date.toLocaleDateString("en-IN", {
+    day: "2-digit",
+    month: "long",
+    year: "numeric",
+  });
+};
 
 // Book appointment
 const bookAppointment = async (req, res) => {
@@ -11,11 +31,16 @@ const bookAppointment = async (req, res) => {
       symptoms,
     } = req.body;
 
+    const cleanAppointmentTime =
+      appointmentTime?.trim();
+
+    const cleanSymptoms = symptoms?.trim();
+
     if (
       !doctorId ||
       !appointmentDate ||
-      !appointmentTime ||
-      !symptoms
+      !cleanAppointmentTime ||
+      !cleanSymptoms
     ) {
       return res.status(400).json({
         success: false,
@@ -53,34 +78,215 @@ const bookAppointment = async (req, res) => {
       });
     }
 
-    const existingAppointment = await Appointment.findOne({
-      doctor: doctorId,
-      appointmentDate: selectedDate,
-      appointmentTime,
-      status: {
-        $in: ["pending", "confirmed"],
-      },
-    });
+    const existingAppointment =
+      await Appointment.findOne({
+        doctor: doctorId,
+        appointmentDate: selectedDate,
+        appointmentTime: cleanAppointmentTime,
+        status: {
+          $in: ["pending", "confirmed"],
+        },
+      });
 
     if (existingAppointment) {
       return res.status(409).json({
         success: false,
-        message: "This appointment slot is already booked",
+        message:
+          "This appointment slot is already booked",
       });
     }
 
-    const appointment = await Appointment.create({
-      patient: req.user._id,
-      doctor: doctorId,
-      appointmentDate: selectedDate,
-      appointmentTime,
-      symptoms,
-    });
+    const appointment =
+      await Appointment.create({
+        patient: req.user._id,
+        doctor: doctorId,
+        appointmentDate: selectedDate,
+        appointmentTime: cleanAppointmentTime,
+        symptoms: cleanSymptoms,
+      });
 
     await appointment.populate(
       "doctor",
       "name specialization hospital location consultationFee"
     );
+
+    // Send appointment booking email
+    if (req.user?.email) {
+      try {
+        await sendEmail({
+          to: req.user.email,
+
+          subject:
+            "Appointment Booked Successfully - AI Healthcare",
+
+          text: `
+Hello ${req.user.name || "Patient"},
+
+Your appointment has been booked successfully.
+
+Doctor: ${doctor.name}
+Specialization: ${doctor.specialization}
+Date: ${formatDate(selectedDate)}
+Time: ${cleanAppointmentTime}
+Hospital: ${doctor.hospital}
+Location: ${doctor.location}
+Consultation Fee: ₹${doctor.consultationFee}
+Status: Pending
+
+Please wait for confirmation from the doctor or admin.
+
+AI Healthcare
+          `.trim(),
+
+          html: `
+            <div
+              style="
+                max-width: 620px;
+                margin: 0 auto;
+                padding: 24px;
+                font-family: Arial, sans-serif;
+                background-color: #f8fafc;
+              "
+            >
+              <div
+                style="
+                  padding: 24px;
+                  border-radius: 16px 16px 0 0;
+                  background: linear-gradient(
+                    135deg,
+                    #2563eb,
+                    #4f46e5
+                  );
+                  color: #ffffff;
+                "
+              >
+                <h1 style="margin: 0;">
+                  AI Healthcare
+                </h1>
+
+                <p style="margin: 8px 0 0;">
+                  Appointment Confirmation
+                </p>
+              </div>
+
+              <div
+                style="
+                  padding: 26px;
+                  border: 1px solid #e2e8f0;
+                  border-top: none;
+                  border-radius: 0 0 16px 16px;
+                  background-color: #ffffff;
+                "
+              >
+                <h2
+                  style="
+                    margin-top: 0;
+                    color: #172554;
+                  "
+                >
+                  Appointment booked successfully ✅
+                </h2>
+
+                <p
+                  style="
+                    color: #475569;
+                    line-height: 1.7;
+                  "
+                >
+                  Hello ${
+                    req.user.name || "Patient"
+                  },
+                </p>
+
+                <p
+                  style="
+                    color: #475569;
+                    line-height: 1.7;
+                  "
+                >
+                  Your appointment has been booked
+                  successfully. The appointment is
+                  currently waiting for confirmation.
+                </p>
+
+                <div
+                  style="
+                    margin-top: 20px;
+                    padding: 18px;
+                    border-radius: 12px;
+                    background-color: #f8fafc;
+                    border: 1px solid #e2e8f0;
+                  "
+                >
+                  <p>
+                    <strong>Doctor:</strong>
+                    ${doctor.name}
+                  </p>
+
+                  <p>
+                    <strong>Specialization:</strong>
+                    ${doctor.specialization}
+                  </p>
+
+                  <p>
+                    <strong>Date:</strong>
+                    ${formatDate(selectedDate)}
+                  </p>
+
+                  <p>
+                    <strong>Time:</strong>
+                    ${cleanAppointmentTime}
+                  </p>
+
+                  <p>
+                    <strong>Hospital:</strong>
+                    ${doctor.hospital}
+                  </p>
+
+                  <p>
+                    <strong>Location:</strong>
+                    ${doctor.location}
+                  </p>
+
+                  <p>
+                    <strong>Consultation Fee:</strong>
+                    ₹${doctor.consultationFee}
+                  </p>
+
+                  <p>
+                    <strong>Status:</strong>
+                    <span
+                      style="
+                        color: #b45309;
+                        font-weight: 700;
+                      "
+                    >
+                      Pending
+                    </span>
+                  </p>
+                </div>
+
+                <p
+                  style="
+                    margin-top: 22px;
+                    color: #64748b;
+                    line-height: 1.7;
+                  "
+                >
+                  Please wait for confirmation from the
+                  doctor or administrator.
+                </p>
+              </div>
+            </div>
+          `,
+        });
+      } catch (emailError) {
+        console.error(
+          "Appointment booking email error:",
+          emailError.message
+        );
+      }
+    }
 
     return res.status(201).json({
       success: true,
@@ -88,7 +294,10 @@ const bookAppointment = async (req, res) => {
       appointment,
     });
   } catch (error) {
-    console.error("Book appointment error:", error.message);
+    console.error(
+      "Book appointment error:",
+      error.message
+    );
 
     if (error.name === "CastError") {
       return res.status(400).json({
@@ -97,9 +306,17 @@ const bookAppointment = async (req, res) => {
       });
     }
 
+    if (error.name === "ValidationError") {
+      return res.status(400).json({
+        success: false,
+        message: error.message,
+      });
+    }
+
     return res.status(500).json({
       success: false,
-      message: "Server error while booking appointment",
+      message:
+        "Server error while booking appointment",
     });
   }
 };
@@ -107,17 +324,18 @@ const bookAppointment = async (req, res) => {
 // Get logged-in patient's appointments
 const getMyAppointments = async (req, res) => {
   try {
-    const appointments = await Appointment.find({
-      patient: req.user._id,
-    })
-      .populate(
-        "doctor",
-        "name specialization hospital location consultationFee"
-      )
-      .sort({
-        appointmentDate: 1,
-        appointmentTime: 1,
-      });
+    const appointments =
+      await Appointment.find({
+        patient: req.user._id,
+      })
+        .populate(
+          "doctor",
+          "name specialization hospital location consultationFee availableDays availableTime"
+        )
+        .sort({
+          appointmentDate: 1,
+          appointmentTime: 1,
+        });
 
     return res.status(200).json({
       success: true,
@@ -125,11 +343,15 @@ const getMyAppointments = async (req, res) => {
       appointments,
     });
   } catch (error) {
-    console.error("Get appointments error:", error.message);
+    console.error(
+      "Get appointments error:",
+      error.message
+    );
 
     return res.status(500).json({
       success: false,
-      message: "Server error while fetching appointments",
+      message:
+        "Server error while fetching appointments",
     });
   }
 };
@@ -137,10 +359,14 @@ const getMyAppointments = async (req, res) => {
 // Cancel logged-in patient's appointment
 const cancelAppointment = async (req, res) => {
   try {
-    const appointment = await Appointment.findOne({
-      _id: req.params.id,
-      patient: req.user._id,
-    });
+    const appointment =
+      await Appointment.findOne({
+        _id: req.params.id,
+        patient: req.user._id,
+      }).populate(
+        "doctor",
+        "name specialization hospital location"
+      );
 
     if (!appointment) {
       return res.status(404).json({
@@ -160,15 +386,170 @@ const cancelAppointment = async (req, res) => {
     }
 
     appointment.status = "cancelled";
+
     await appointment.save();
+
+    // Send cancellation email
+    if (req.user?.email) {
+      try {
+        await sendEmail({
+          to: req.user.email,
+
+          subject:
+            "Appointment Cancelled - AI Healthcare",
+
+          text: `
+Hello ${req.user.name || "Patient"},
+
+Your appointment has been cancelled successfully.
+
+Doctor: ${
+            appointment.doctor?.name ||
+            "Doctor unavailable"
+          }
+Date: ${formatDate(
+            appointment.appointmentDate
+          )}
+Time: ${appointment.appointmentTime}
+Status: Cancelled
+
+AI Healthcare
+          `.trim(),
+
+          html: `
+            <div
+              style="
+                max-width: 620px;
+                margin: 0 auto;
+                padding: 24px;
+                font-family: Arial, sans-serif;
+                background-color: #f8fafc;
+              "
+            >
+              <div
+                style="
+                  padding: 24px;
+                  border-radius: 16px 16px 0 0;
+                  background: linear-gradient(
+                    135deg,
+                    #dc2626,
+                    #b91c1c
+                  );
+                  color: #ffffff;
+                "
+              >
+                <h1 style="margin: 0;">
+                  AI Healthcare
+                </h1>
+
+                <p style="margin: 8px 0 0;">
+                  Appointment Cancellation
+                </p>
+              </div>
+
+              <div
+                style="
+                  padding: 26px;
+                  border: 1px solid #e2e8f0;
+                  border-top: none;
+                  border-radius: 0 0 16px 16px;
+                  background-color: #ffffff;
+                "
+              >
+                <h2
+                  style="
+                    margin-top: 0;
+                    color: #991b1b;
+                  "
+                >
+                  Appointment cancelled
+                </h2>
+
+                <p
+                  style="
+                    color: #475569;
+                    line-height: 1.7;
+                  "
+                >
+                  Hello ${
+                    req.user.name || "Patient"
+                  },
+                </p>
+
+                <p
+                  style="
+                    color: #475569;
+                    line-height: 1.7;
+                  "
+                >
+                  Your appointment has been cancelled
+                  successfully.
+                </p>
+
+                <div
+                  style="
+                    margin-top: 20px;
+                    padding: 18px;
+                    border-radius: 12px;
+                    background-color: #fef2f2;
+                    border: 1px solid #fecaca;
+                  "
+                >
+                  <p>
+                    <strong>Doctor:</strong>
+                    ${
+                      appointment.doctor?.name ||
+                      "Doctor unavailable"
+                    }
+                  </p>
+
+                  <p>
+                    <strong>Date:</strong>
+                    ${formatDate(
+                      appointment.appointmentDate
+                    )}
+                  </p>
+
+                  <p>
+                    <strong>Time:</strong>
+                    ${appointment.appointmentTime}
+                  </p>
+
+                  <p>
+                    <strong>Status:</strong>
+                    <span
+                      style="
+                        color: #dc2626;
+                        font-weight: 700;
+                      "
+                    >
+                      Cancelled
+                    </span>
+                  </p>
+                </div>
+              </div>
+            </div>
+          `,
+        });
+      } catch (emailError) {
+        console.error(
+          "Appointment cancellation email error:",
+          emailError.message
+        );
+      }
+    }
 
     return res.status(200).json({
       success: true,
-      message: "Appointment cancelled successfully",
+      message:
+        "Appointment cancelled successfully",
       appointment,
     });
   } catch (error) {
-    console.error("Cancel appointment error:", error.message);
+    console.error(
+      "Cancel appointment error:",
+      error.message
+    );
 
     if (error.name === "CastError") {
       return res.status(400).json({
@@ -179,7 +560,8 @@ const cancelAppointment = async (req, res) => {
 
     return res.status(500).json({
       success: false,
-      message: "Server error while cancelling appointment",
+      message:
+        "Server error while cancelling appointment",
     });
   }
 };
