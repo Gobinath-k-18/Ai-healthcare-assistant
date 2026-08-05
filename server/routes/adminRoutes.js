@@ -15,6 +15,10 @@ getAdminAnalytics,
 getAllAIReportsForAdmin,
 getAIReportById,
 deleteAIReportByAdmin,
+getAllDonorsForAdmin,
+updateDonorVerification,
+updateDonorAvailabilityByAdmin,
+deleteDonorByAdmin,
 } = require("../controllers/adminController");
 
 const {
@@ -112,6 +116,33 @@ router.delete(
   protect,
   authorizeRoles("admin"),
   deleteAIReportByAdmin
+);
+router.get(
+  "/donors",
+  protect,
+  authorizeRoles("admin"),
+  getAllDonorsForAdmin
+);
+
+router.patch(
+  "/donors/:id/verify",
+  protect,
+  authorizeRoles("admin"),
+  updateDonorVerification
+);
+
+router.patch(
+  "/donors/:id/availability",
+  protect,
+  authorizeRoles("admin"),
+  updateDonorAvailabilityByAdmin
+);
+
+router.delete(
+  "/donors/:id",
+  protect,
+  authorizeRoles("admin"),
+  deleteDonorByAdmin
 );
 
 

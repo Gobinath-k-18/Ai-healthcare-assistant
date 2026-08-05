@@ -3,7 +3,8 @@ const express = require("express");
 const {
   saveDonorProfile,
   getMyDonorProfile,
-  searchDonors,
+  getAvailableDonors,
+  updateDonorAvailability,
 } = require("../controllers/donorController");
 
 const {
@@ -13,23 +14,46 @@ const {
 
 const router = express.Router();
 
-// Public donor search
-router.get("/", searchDonors);
-
-// Patient and donor can view donor profile
+// Patient can view verified available donors
 router.get(
-  "/profile",
+  "/available",
   protect,
-  authorizeRoles("patient", "donor"),
+  authorizeRoles(
+    "patient",
+    "admin"
+  ),
+  getAvailableDonors
+);
+
+// Logged-in donor profile
+router.get(
+  "/me",
+  protect,
+  authorizeRoles("donor"),
   getMyDonorProfile
 );
 
-// Patient and donor can create/update donor profile
+// Create or update donor profile
+router.post(
+  "/profile",
+  protect,
+  authorizeRoles("donor"),
+  saveDonorProfile
+);
+
 router.put(
   "/profile",
   protect,
-  authorizeRoles("patient", "donor"),
+  authorizeRoles("donor"),
   saveDonorProfile
+);
+
+// Change availability
+router.patch(
+  "/availability",
+  protect,
+  authorizeRoles("donor"),
+  updateDonorAvailability
 );
 
 module.exports = router;

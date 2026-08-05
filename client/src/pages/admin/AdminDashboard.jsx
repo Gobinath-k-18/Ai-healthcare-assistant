@@ -289,6 +289,12 @@ const AdminDashboard = () => {
   🩸 Manage Blood Requests
 </button>
 <button
+  onClick={() => navigate("/admin-donors")}
+  style={styles.actionButton}
+>
+  🩸 Manage Blood Donors
+</button>
+<button
   type="button"
   onClick={() =>
     navigate("/admin-analytics")

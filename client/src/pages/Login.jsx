@@ -1,3 +1,5 @@
+
+import api from "../services/api";
 import { useState } from "react";
 import {
   Link,
@@ -77,15 +79,47 @@ const Login = () => {
         return;
       }
 
-      if (role === "donor") {
-        navigate(
-          "/incoming-blood-requests",
-          {
-            replace: true,
-          }
-        );
-        return;
+    if (role === "donor") {
+  try {
+    const donorProfileResponse = await api.get(
+      "/donors/me",
+      {
+        headers: {
+          Authorization: `Bearer ${data.token}`,
+        },
       }
+    );
+
+    if (donorProfileResponse.data?.donor) {
+      navigate("/incoming-blood-requests", {
+        replace: true,
+      });
+    } else {
+      navigate("/donor-profile", {
+        replace: true,
+      });
+    }
+  } catch (profileError) {
+    if (profileError.response?.status === 404) {
+      navigate("/donor-profile", {
+        replace: true,
+      });
+    } else {
+      console.error(
+        "Donor profile check error:",
+        profileError.response?.data ||
+          profileError.message
+      );
+
+      setError(
+        profileError.response?.data?.message ||
+          "Unable to check donor profile."
+      );
+    }
+  }
+
+  return;
+}
 
       navigate("/dashboard", {
         replace: true,

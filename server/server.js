@@ -1,4 +1,7 @@
 require("dotenv").config();
+const notificationRoutes = require(
+  "./routes/notificationRoutes"
+);
 
 
 const express = require("express");
@@ -40,7 +43,10 @@ app.use("/api/blood-requests", bloodRequestRoutes);
 app.use("/api/ai", aiRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/email", emailRoutes);
-
+app.use(
+  "/api/notifications",
+  notificationRoutes
+);
 const PORT = process.env.PORT || 5000;
 
 app.listen(PORT, () => {

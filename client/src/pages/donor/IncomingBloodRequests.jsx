@@ -262,25 +262,26 @@ const IncomingBloodRequests = () => {
             Blood Donors
           </button>
 
-          <button
-            type="button"
-            onClick={() =>
-              navigate("/register-donor")
-            }
-            style={styles.secondaryButton}
-          >
-            Donor Profile
-          </button>
+         <button
+  type="button"
+  onClick={() =>
+    navigate("/donor-profile")
+  }
+  style={styles.secondaryButton}
+>
+  👤 My Profile
+</button>
 
           <button
-            type="button"
-            onClick={() =>
-              navigate("/patient-dashboard")
-            }
-            style={styles.secondaryButton}
-          >
-            Dashboard
-          </button>
+  type="button"
+  onClick={() => {
+    localStorage.clear();
+    navigate("/login");
+  }}
+  style={styles.secondaryButton}
+>
+  🚪 Logout
+</button>
         </div>
       </header>
 

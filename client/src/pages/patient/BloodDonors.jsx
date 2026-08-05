@@ -1,5 +1,11 @@
-import { useCallback, useEffect, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useState,
+} from "react";
+
 import { useNavigate } from "react-router-dom";
+
 import api from "../../services/api";
 
 const bloodGroups = [
@@ -14,52 +20,58 @@ const bloodGroups = [
   "O-",
 ];
 
+const emptyFilters = {
+  bloodGroup: "",
+  location: "",
+};
+
 const BloodDonors = () => {
   const navigate = useNavigate();
 
   const [donors, setDonors] = useState([]);
 
-  const [filters, setFilters] = useState({
-    bloodGroup: "",
-    location: "",
-  });
+  const [filters, setFilters] =
+    useState(emptyFilters);
 
-  const [loading, setLoading] = useState(true);
-  const [searching, setSearching] = useState(false);
-  const [error, setError] = useState("");
+  const [loading, setLoading] =
+    useState(true);
+
+  const [searching, setSearching] =
+    useState(false);
+
+  const [error, setError] =
+    useState("");
 
   const fetchDonors = useCallback(
-    async (selectedFilters = filters) => {
+    async (activeFilters = filters) => {
       try {
-        setError("");
+        setLoading(true);
         setSearching(true);
+        setError("");
 
         const params = {};
 
-        if (selectedFilters.bloodGroup) {
+        if (activeFilters.bloodGroup) {
           params.bloodGroup =
-            selectedFilters.bloodGroup;
+            activeFilters.bloodGroup;
         }
 
-        if (selectedFilters.location.trim()) {
+        if (
+          activeFilters.location?.trim()
+        ) {
           params.location =
-            selectedFilters.location.trim();
+            activeFilters.location.trim();
         }
 
         const response = await api.get(
-          "/donors",
+          "/donors/available",
           {
             params,
           }
         );
 
-        const donorData =
-          response.data?.donors || [];
-
         setDonors(
-          Array.isArray(donorData)
-            ? donorData
-            : []
+          response.data?.donors || []
         );
       } catch (error) {
         console.error(
@@ -83,14 +95,12 @@ const BloodDonors = () => {
   );
 
   useEffect(() => {
-    fetchDonors({
-      bloodGroup: "",
-      location: "",
-    });
-  }, []);
+    fetchDonors(emptyFilters);
+  }, [fetchDonors]);
 
   const handleChange = (event) => {
-    const { name, value } = event.target;
+    const { name, value } =
+      event.target;
 
     setFilters((previousFilters) => ({
       ...previousFilters,
@@ -98,22 +108,23 @@ const BloodDonors = () => {
     }));
   };
 
-  const handleSearch = async (event) => {
+  const handleSearch = async (
+    event
+  ) => {
     event.preventDefault();
+
     await fetchDonors(filters);
   };
 
   const handleReset = async () => {
-    const emptyFilters = {
-      bloodGroup: "",
-      location: "",
-    };
-
     setFilters(emptyFilters);
+
     await fetchDonors(emptyFilters);
   };
 
-  const handleRequestBlood = (donor) => {
+  const handleRequestBlood = (
+    donor
+  ) => {
     navigate("/blood-requests", {
       state: {
         donor,
@@ -121,14 +132,18 @@ const BloodDonors = () => {
     });
   };
 
-  const formatDate = (dateValue) => {
+  const formatDate = (
+    dateValue
+  ) => {
     if (!dateValue) {
       return "Not donated yet";
     }
 
     const date = new Date(dateValue);
 
-    if (Number.isNaN(date.getTime())) {
+    if (
+      Number.isNaN(date.getTime())
+    ) {
       return "Not available";
     }
 
@@ -145,7 +160,7 @@ const BloodDonors = () => {
   if (loading) {
     return (
       <div style={styles.loadingPage}>
-        <div style={styles.loader}></div>
+        <div style={styles.loader} />
 
         <p style={styles.loadingText}>
           Loading blood donors...
@@ -167,8 +182,9 @@ const BloodDonors = () => {
           </h1>
 
           <p style={styles.headerText}>
-            Search available donors by blood
-            group and location.
+            Search verified and available
+            donors by blood group and
+            location.
           </p>
         </div>
 
@@ -176,9 +192,13 @@ const BloodDonors = () => {
           <button
             type="button"
             onClick={() =>
-              navigate("/patient-dashboard")
+              navigate(
+                "/patient-dashboard"
+              )
             }
-            style={styles.secondaryButton}
+            style={
+              styles.secondaryButton
+            }
           >
             Dashboard
           </button>
@@ -186,7 +206,9 @@ const BloodDonors = () => {
           <button
             type="button"
             onClick={() =>
-              navigate("/register-donor")
+              navigate(
+                "/register-donor"
+              )
             }
             style={styles.primaryButton}
           >
@@ -212,19 +234,25 @@ const BloodDonors = () => {
               <select
                 id="bloodGroup"
                 name="bloodGroup"
-                value={filters.bloodGroup}
+                value={
+                  filters.bloodGroup
+                }
                 onChange={handleChange}
                 style={styles.input}
               >
-                {bloodGroups.map((group) => (
-                  <option
-                    key={group || "all"}
-                    value={group}
-                  >
-                    {group ||
-                      "All Blood Groups"}
-                  </option>
-                ))}
+                {bloodGroups.map(
+                  (group) => (
+                    <option
+                      key={
+                        group || "all"
+                      }
+                      value={group}
+                    >
+                      {group ||
+                        "All Blood Groups"}
+                    </option>
+                  )
+                )}
               </select>
             </div>
 
@@ -247,13 +275,17 @@ const BloodDonors = () => {
               />
             </div>
 
-            <div style={styles.searchButtons}>
+            <div
+              style={styles.searchButtons}
+            >
               <button
                 type="submit"
                 disabled={searching}
                 style={{
                   ...styles.primaryButton,
-                  opacity: searching ? 0.7 : 1,
+                  opacity: searching
+                    ? 0.7
+                    : 1,
                   cursor: searching
                     ? "not-allowed"
                     : "pointer",
@@ -277,19 +309,31 @@ const BloodDonors = () => {
         </section>
 
         {error && (
-          <div style={styles.errorMessage}>
+          <div
+            style={
+              styles.errorMessage
+            }
+          >
             {error}
           </div>
         )}
 
-        <section style={styles.resultsSection}>
-          <div style={styles.resultsHeader}>
+        <section
+          style={styles.resultsSection}
+        >
+          <div
+            style={styles.resultsHeader}
+          >
             <div>
-              <h2 style={styles.resultsTitle}>
+              <h2
+                style={styles.resultsTitle}
+              >
                 Available Donors
               </h2>
 
-              <p style={styles.resultsText}>
+              <p
+                style={styles.resultsText}
+              >
                 {donors.length} donor
                 {donors.length === 1
                   ? ""
@@ -326,7 +370,8 @@ const BloodDonors = () => {
                     <div style={styles.avatar}>
                       {donor.user?.name
                         ?.charAt(0)
-                        .toUpperCase() || "D"}
+                        .toUpperCase() ||
+                        "D"}
                     </div>
 
                     <div
@@ -335,13 +380,19 @@ const BloodDonors = () => {
                       }
                     >
                       <h3
-                        style={styles.donorName}
+                        style={
+                          styles.donorName
+                        }
                       >
                         {donor.user?.name ||
                           "Blood Donor"}
                       </h3>
 
-                      <p style={styles.location}>
+                      <p
+                        style={
+                          styles.location
+                        }
+                      >
                         📍{" "}
                         {donor.location ||
                           "Location unavailable"}
@@ -349,7 +400,9 @@ const BloodDonors = () => {
                     </div>
 
                     <div
-                      style={styles.bloodGroup}
+                      style={
+                        styles.bloodGroup
+                      }
                     >
                       {donor.bloodGroup}
                     </div>
@@ -357,10 +410,14 @@ const BloodDonors = () => {
 
                   <div
                     style={styles.divider}
-                  ></div>
+                  />
 
-                  <div style={styles.infoGrid}>
-                    <div style={styles.infoItem}>
+                  <div
+                    style={styles.infoGrid}
+                  >
+                    <div
+                      style={styles.infoItem}
+                    >
                       <span
                         style={
                           styles.infoLabel
@@ -378,7 +435,9 @@ const BloodDonors = () => {
                       </strong>
                     </div>
 
-                    <div style={styles.infoItem}>
+                    <div
+                      style={styles.infoItem}
+                    >
                       <span
                         style={
                           styles.infoLabel
@@ -398,7 +457,9 @@ const BloodDonors = () => {
                       </strong>
                     </div>
 
-                    <div style={styles.infoItem}>
+                    <div
+                      style={styles.infoItem}
+                    >
                       <span
                         style={
                           styles.infoLabel
@@ -418,7 +479,9 @@ const BloodDonors = () => {
                       </strong>
                     </div>
 
-                    <div style={styles.infoItem}>
+                    <div
+                      style={styles.infoItem}
+                    >
                       <span
                         style={
                           styles.infoLabel
@@ -436,10 +499,58 @@ const BloodDonors = () => {
                           0}
                       </strong>
                     </div>
+
+                    <div
+                      style={styles.infoItem}
+                    >
+                      <span
+                        style={
+                          styles.infoLabel
+                        }
+                      >
+                        Phone
+                      </span>
+
+                      <strong
+                        style={
+                          styles.infoValue
+                        }
+                      >
+                        {donor.phone ||
+                          "Not available"}
+                      </strong>
+                    </div>
+
+                    <div
+                      style={styles.infoItem}
+                    >
+                      <span
+                        style={
+                          styles.infoLabel
+                        }
+                      >
+                        Email
+                      </span>
+
+                      <strong
+                        style={
+                          styles.infoValue
+                        }
+                      >
+                        {donor.user?.email ||
+                          "Not available"}
+                      </strong>
+                    </div>
                   </div>
 
-                  <div style={styles.cardFooter}>
-                    <div style={styles.badgeGroup}>
+                  <div
+                    style={styles.cardFooter}
+                  >
+                    <div
+                      style={
+                        styles.badgeGroup
+                      }
+                    >
                       <span
                         style={
                           styles.availableBadge
@@ -466,7 +577,9 @@ const BloodDonors = () => {
                           donor
                         )
                       }
-                      style={styles.requestButton}
+                      style={
+                        styles.requestButton
+                      }
                     >
                       Request Blood
                     </button>
@@ -485,7 +598,8 @@ const styles = {
   page: {
     minHeight: "100vh",
     backgroundColor: "#f8fafc",
-    fontFamily: "Arial, sans-serif",
+    fontFamily:
+      "Arial, sans-serif",
     color: "#0f172a",
   },
 
@@ -495,7 +609,8 @@ const styles = {
     color: "#ffffff",
     padding: "42px 7%",
     display: "flex",
-    justifyContent: "space-between",
+    justifyContent:
+      "space-between",
     alignItems: "center",
     flexWrap: "wrap",
     gap: "25px",
@@ -541,7 +656,7 @@ const styles = {
     borderRadius: "18px",
     padding: "24px",
     boxShadow:
-      "0 10px 30px rgba(15, 23, 42, 0.08)",
+      "0 10px 30px rgba(15,23,42,0.08)",
     border: "1px solid #e2e8f0",
   },
 
@@ -633,7 +748,8 @@ const styles = {
 
   resultsHeader: {
     display: "flex",
-    justifyContent: "space-between",
+    justifyContent:
+      "space-between",
     alignItems: "center",
     marginBottom: "18px",
   },
@@ -652,7 +768,7 @@ const styles = {
   grid: {
     display: "grid",
     gridTemplateColumns:
-      "repeat(auto-fit, minmax(300px, 1fr))",
+      "repeat(auto-fit, minmax(320px, 1fr))",
     gap: "20px",
   },
 
@@ -662,7 +778,7 @@ const styles = {
     padding: "22px",
     border: "1px solid #e2e8f0",
     boxShadow:
-      "0 8px 24px rgba(15, 23, 42, 0.07)",
+      "0 8px 24px rgba(15,23,42,0.07)",
   },
 
   cardTop: {
@@ -719,7 +835,8 @@ const styles = {
 
   infoGrid: {
     display: "grid",
-    gridTemplateColumns: "1fr 1fr",
+    gridTemplateColumns:
+      "1fr 1fr",
     gap: "15px",
   },
 
@@ -739,12 +856,14 @@ const styles = {
   infoValue: {
     color: "#1e293b",
     fontSize: "14px",
+    wordBreak: "break-word",
   },
 
   cardFooter: {
     marginTop: "20px",
     display: "flex",
-    justifyContent: "space-between",
+    justifyContent:
+      "space-between",
     alignItems: "center",
     gap: "12px",
     flexWrap: "wrap",
@@ -809,7 +928,8 @@ const styles = {
     minHeight: "100vh",
     display: "flex",
     flexDirection: "column",
-    justifyContent: "center",
+    justifyContent:
+      "center",
     alignItems: "center",
     backgroundColor: "#f8fafc",
   },
@@ -817,9 +937,13 @@ const styles = {
   loader: {
     width: "42px",
     height: "42px",
-    border: "4px solid #fee2e2",
-    borderTop: "4px solid #dc2626",
+    border:
+      "4px solid #fee2e2",
+    borderTop:
+      "4px solid #dc2626",
     borderRadius: "50%",
+    animation:
+      "spin 0.8s linear infinite",
   },
 
   loadingText: {

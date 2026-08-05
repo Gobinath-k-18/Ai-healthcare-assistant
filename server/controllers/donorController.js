@@ -1,6 +1,7 @@
 const Donor = require("../models/Donor");
+const User = require("../models/User");
 
-// Create or update logged-in user's donor profile
+// Create or update logged-in donor profile
 const saveDonorProfile = async (req, res) => {
   try {
     const {
@@ -14,11 +15,11 @@ const saveDonorProfile = async (req, res) => {
     } = req.body;
 
     if (
-      !age ||
+      age === undefined ||
       !gender ||
       !bloodGroup ||
-      !phone ||
-      !location
+      !phone?.trim() ||
+      !location?.trim()
     ) {
       return res.status(400).json({
         success: false,
@@ -36,12 +37,24 @@ const saveDonorProfile = async (req, res) => {
     ) {
       return res.status(400).json({
         success: false,
-        message:
-          "Donor age must be between 18 and 65",
+        message: "Donor age must be between 18 and 65",
       });
     }
 
-    const validBloodGroups = [
+    const allowedGenders = [
+      "male",
+      "female",
+      "other",
+    ];
+
+    if (!allowedGenders.includes(gender)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid gender",
+      });
+    }
+
+    const allowedBloodGroups = [
       "A+",
       "A-",
       "B+",
@@ -52,79 +65,155 @@ const saveDonorProfile = async (req, res) => {
       "O-",
     ];
 
-    if (!validBloodGroups.includes(bloodGroup)) {
+    if (!allowedBloodGroups.includes(bloodGroup)) {
       return res.status(400).json({
         success: false,
         message: "Invalid blood group",
       });
     }
 
-    const validGenders = [
-      "male",
-      "female",
-      "other",
-    ];
+    const cleanPhone = phone.trim();
 
-    if (!validGenders.includes(gender)) {
+    if (!/^[0-9]{10}$/.test(cleanPhone)) {
       return res.status(400).json({
         success: false,
-        message: "Invalid gender",
+        message:
+          "Phone number must contain exactly 10 digits",
       });
     }
 
-    const donor = await Donor.findOneAndUpdate(
-      {
-        user: req.user._id,
-      },
-      {
-        $set: {
-          age: numericAge,
-          gender,
-          bloodGroup,
-          phone: phone.trim(),
-          location: location.trim(),
-          lastDonationDate: lastDonationDate || null,
-          isAvailable:
-            typeof isAvailable === "boolean"
-              ? isAvailable
-              : true,
-        },
+    let parsedLastDonationDate = null;
 
-        $setOnInsert: {
-          user: req.user._id,
-        },
-      },
-      {
-        new: true,
-        upsert: true,
-        runValidators: true,
+    if (lastDonationDate) {
+      parsedLastDonationDate =
+        new Date(lastDonationDate);
+
+      if (
+        Number.isNaN(
+          parsedLastDonationDate.getTime()
+        )
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid last donation date",
+        });
       }
-    ).populate("user", "name email role");
 
-    return res.status(200).json({
+      if (
+        parsedLastDonationDate >
+        new Date()
+      ) {
+        return res.status(400).json({
+          success: false,
+          message:
+            "Last donation date cannot be in the future",
+        });
+      }
+    }
+
+    const loggedInUser = await User.findById(
+      req.user._id
+    );
+
+    if (!loggedInUser) {
+      return res.status(404).json({
+        success: false,
+        message: "User account not found",
+      });
+    }
+
+    if (loggedInUser.role !== "donor") {
+      return res.status(403).json({
+        success: false,
+        message:
+          "Only donor accounts can create donor profiles",
+      });
+    }
+
+    let donor = await Donor.findOne({
+      user: req.user._id,
+    });
+
+    const donorData = {
+      age: numericAge,
+      gender,
+      bloodGroup,
+      phone: cleanPhone,
+      location: location.trim(),
+      lastDonationDate:
+        parsedLastDonationDate,
+      isAvailable:
+        typeof isAvailable === "boolean"
+          ? isAvailable
+          : true,
+    };
+
+    if (donor) {
+      donor.age = donorData.age;
+      donor.gender = donorData.gender;
+      donor.bloodGroup =
+        donorData.bloodGroup;
+      donor.phone = donorData.phone;
+      donor.location =
+        donorData.location;
+      donor.lastDonationDate =
+        donorData.lastDonationDate;
+      donor.isAvailable =
+        donorData.isAvailable;
+
+      await donor.save();
+
+      await donor.populate(
+        "user",
+        "name email role"
+      );
+
+      return res.status(200).json({
+        success: true,
+        message:
+          "Donor profile updated successfully",
+        donor,
+      });
+    }
+
+    donor = await Donor.create({
+      user: req.user._id,
+      ...donorData,
+
+      // Admin can verify later
+      isVerified: false,
+      totalDonations: 0,
+    });
+
+    await donor.populate(
+      "user",
+      "name email role"
+    );
+
+    return res.status(201).json({
       success: true,
       message:
-        "Donor profile saved successfully",
+        "Donor profile created successfully. Waiting for admin verification.",
       donor,
     });
   } catch (error) {
     console.error(
       "Save donor profile error:",
-      error
+      error.message
     );
+
+    if (error.code === 11000) {
+      return res.status(409).json({
+        success: false,
+        message:
+          "A donor profile already exists for this account",
+      });
+    }
 
     if (error.name === "ValidationError") {
       return res.status(400).json({
         success: false,
         message: error.message,
-      });
-    }
-
-    if (error.code === 11000) {
-      return res.status(400).json({
-        success: false,
-        message:
-          "A donor profile already exists for this account",
       });
     }
 
@@ -136,12 +225,15 @@ const saveDonorProfile = async (req, res) => {
   }
 };
 
-// Get logged-in user's donor profile
+// Get logged-in donor profile
 const getMyDonorProfile = async (req, res) => {
   try {
     const donor = await Donor.findOne({
       user: req.user._id,
-    }).populate("user", "name email role");
+    }).populate(
+      "user",
+      "name email role"
+    );
 
     if (!donor) {
       return res.status(404).json({
@@ -157,7 +249,7 @@ const getMyDonorProfile = async (req, res) => {
   } catch (error) {
     console.error(
       "Get donor profile error:",
-      error
+      error.message
     );
 
     return res.status(500).json({
@@ -168,44 +260,74 @@ const getMyDonorProfile = async (req, res) => {
   }
 };
 
-// Public donor search
-const searchDonors = async (req, res) => {
+// Get all verified and available donors for patients
+const getAvailableDonors = async (req, res) => {
   try {
     const {
       bloodGroup,
       location,
-      verified,
+      search,
     } = req.query;
 
     const filter = {
       isAvailable: true,
+      isVerified: true,
     };
 
     if (bloodGroup) {
       filter.bloodGroup = bloodGroup;
     }
 
-    if (location) {
+    if (location?.trim()) {
       filter.location = {
         $regex: location.trim(),
         $options: "i",
       };
     }
 
-    if (verified === "true") {
-      filter.isVerified = true;
-    }
-
-    const donors = await Donor.find(filter)
-      .populate("user", "name")
-      .select(
-        "user age gender bloodGroup location lastDonationDate isAvailable isVerified totalDonations"
+    let donors = await Donor.find(filter)
+      .populate(
+        "user",
+        "name email"
       )
       .sort({
-        isVerified: -1,
-        totalDonations: -1,
         createdAt: -1,
       });
+
+    if (search?.trim()) {
+      const keyword = search
+        .trim()
+        .toLowerCase();
+
+      donors = donors.filter((donor) => {
+        const name =
+          donor.user?.name?.toLowerCase() ||
+          "";
+
+        const email =
+          donor.user?.email?.toLowerCase() ||
+          "";
+
+        const phone =
+          donor.phone?.toLowerCase() || "";
+
+        const donorLocation =
+          donor.location?.toLowerCase() ||
+          "";
+
+        const group =
+          donor.bloodGroup?.toLowerCase() ||
+          "";
+
+        return (
+          name.includes(keyword) ||
+          email.includes(keyword) ||
+          phone.includes(keyword) ||
+          donorLocation.includes(keyword) ||
+          group.includes(keyword)
+        );
+      });
+    }
 
     return res.status(200).json({
       success: true,
@@ -214,14 +336,71 @@ const searchDonors = async (req, res) => {
     });
   } catch (error) {
     console.error(
-      "Search donors error:",
-      error
+      "Get available donors error:",
+      error.message
     );
 
     return res.status(500).json({
       success: false,
       message:
-        "Server error while searching donors",
+        "Server error while fetching blood donors",
+    });
+  }
+};
+
+// Change donor availability
+const updateDonorAvailability = async (
+  req,
+  res
+) => {
+  try {
+    const { isAvailable } = req.body;
+
+    if (typeof isAvailable !== "boolean") {
+      return res.status(400).json({
+        success: false,
+        message:
+          "isAvailable must be true or false",
+      });
+    }
+
+    const donor = await Donor.findOne({
+      user: req.user._id,
+    });
+
+    if (!donor) {
+      return res.status(404).json({
+        success: false,
+        message: "Donor profile not found",
+      });
+    }
+
+    donor.isAvailable = isAvailable;
+
+    await donor.save();
+
+    await donor.populate(
+      "user",
+      "name email role"
+    );
+
+    return res.status(200).json({
+      success: true,
+      message: isAvailable
+        ? "You are now available for blood donation"
+        : "You are now unavailable for blood donation",
+      donor,
+    });
+  } catch (error) {
+    console.error(
+      "Update donor availability error:",
+      error.message
+    );
+
+    return res.status(500).json({
+      success: false,
+      message:
+        "Server error while updating donor availability",
     });
   }
 };
@@ -229,5 +408,6 @@ const searchDonors = async (req, res) => {
 module.exports = {
   saveDonorProfile,
   getMyDonorProfile,
-  searchDonors,
+  getAvailableDonors,
+  updateDonorAvailability,
 };

@@ -13,6 +13,7 @@ const {
   updateDoctorVerification,
   updateDoctorByAdmin,
   deleteDoctorByAdmin,
+  getRecommendedDoctors,
 } = require("../controllers/doctorController");
 
 const {
@@ -22,10 +23,26 @@ const {
 
 const router = express.Router();
 
-// Public routes
+/* =========================================
+   PUBLIC ROUTES
+========================================= */
+
+// Get all verified doctors
 router.get("/", getAllDoctors);
 
-// Logged-in doctor routes
+// AI Recommended Doctors
+router.get(
+  "/recommended",
+  protect,
+  authorizeRoles("patient"),
+  getRecommendedDoctors
+);
+
+/* =========================================
+   DOCTOR ROUTES
+========================================= */
+
+// My Profile
 router.get(
   "/me/profile",
   protect,
@@ -33,6 +50,14 @@ router.get(
   getMyDoctorProfile
 );
 
+router.put(
+  "/me/profile",
+  protect,
+  authorizeRoles("doctor"),
+  updateMyDoctorProfile
+);
+
+// Dashboard
 router.get(
   "/me/dashboard",
   protect,
@@ -40,6 +65,7 @@ router.get(
   getDoctorDashboard
 );
 
+// Appointments
 router.get(
   "/me/appointments",
   protect,
@@ -54,45 +80,54 @@ router.patch(
   updateAppointmentStatus
 );
 
-router.put(
-  "/me/profile",
-  protect,
-  authorizeRoles("doctor"),
-  updateMyDoctorProfile
-);
+/* =========================================
+   ADMIN ROUTES
+========================================= */
 
-// Admin route
+// Add Doctor
 router.post(
   "/",
   protect,
   authorizeRoles("admin"),
   addDoctor
 );
+
+// Get All Doctors
 router.get(
   "/admin/all",
   protect,
   authorizeRoles("admin"),
   getAllDoctorsForAdmin
 );
+
+// Verify Doctor
 router.patch(
   "/admin/:id/verify",
   protect,
   authorizeRoles("admin"),
   updateDoctorVerification
 );
+
+// Update Doctor
 router.put(
   "/admin/:id",
   protect,
   authorizeRoles("admin"),
   updateDoctorByAdmin
 );
+
+// Delete Doctor
 router.delete(
   "/admin/:id",
   protect,
   authorizeRoles("admin"),
   deleteDoctorByAdmin
 );
-// Keep dynamic route last
+
+/* =========================================
+   DYNAMIC ROUTE (Always Last)
+========================================= */
+
 router.get("/:id", getDoctorById);
 
 module.exports = router;

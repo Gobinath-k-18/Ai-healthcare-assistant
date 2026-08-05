@@ -1,8 +1,9 @@
 const Appointment = require("../models/Appointment");
 const Doctor = require("../models/Doctor");
+const Notification = require("../models/Notification");
 const sendEmail = require("../utils/sendEmail");
 
-// Format date for email
+// Format date for email and notification
 const formatDate = (dateValue) => {
   if (!dateValue) {
     return "Not available";
@@ -21,6 +22,32 @@ const formatDate = (dateValue) => {
   });
 };
 
+// Create notification safely
+const createNotification = async ({
+  user,
+  title,
+  message,
+  type = "general",
+  relatedId = null,
+  link = "",
+}) => {
+  try {
+    await Notification.create({
+      user,
+      title,
+      message,
+      type,
+      relatedId,
+      link,
+    });
+  } catch (error) {
+    console.error(
+      "Notification creation error:",
+      error.message
+    );
+  }
+};
+
 // Book appointment
 const bookAppointment = async (req, res) => {
   try {
@@ -34,7 +61,8 @@ const bookAppointment = async (req, res) => {
     const cleanAppointmentTime =
       appointmentTime?.trim();
 
-    const cleanSymptoms = symptoms?.trim();
+    const cleanSymptoms =
+      symptoms?.trim();
 
     if (
       !doctorId ||
@@ -44,11 +72,14 @@ const bookAppointment = async (req, res) => {
     ) {
       return res.status(400).json({
         success: false,
-        message: "All appointment fields are required",
+        message:
+          "All appointment fields are required",
       });
     }
 
-    const doctor = await Doctor.findById(doctorId);
+    const doctor = await Doctor.findById(
+      doctorId
+    );
 
     if (!doctor || !doctor.isVerified) {
       return res.status(404).json({
@@ -57,16 +88,28 @@ const bookAppointment = async (req, res) => {
       });
     }
 
-    const selectedDate = new Date(appointmentDate);
+    const selectedDate = new Date(
+      appointmentDate
+    );
 
-    if (Number.isNaN(selectedDate.getTime())) {
+    if (
+      Number.isNaN(
+        selectedDate.getTime()
+      )
+    ) {
       return res.status(400).json({
         success: false,
-        message: "Invalid appointment date",
+        message:
+          "Invalid appointment date",
       });
     }
 
-    selectedDate.setHours(0, 0, 0, 0);
+    selectedDate.setHours(
+      0,
+      0,
+      0,
+      0
+    );
 
     const today = new Date();
     today.setHours(0, 0, 0, 0);
@@ -74,17 +117,23 @@ const bookAppointment = async (req, res) => {
     if (selectedDate < today) {
       return res.status(400).json({
         success: false,
-        message: "Appointment date cannot be in the past",
+        message:
+          "Appointment date cannot be in the past",
       });
     }
 
     const existingAppointment =
       await Appointment.findOne({
         doctor: doctorId,
-        appointmentDate: selectedDate,
-        appointmentTime: cleanAppointmentTime,
+        appointmentDate:
+          selectedDate,
+        appointmentTime:
+          cleanAppointmentTime,
         status: {
-          $in: ["pending", "confirmed"],
+          $in: [
+            "pending",
+            "confirmed",
+          ],
         },
       });
 
@@ -100,15 +149,32 @@ const bookAppointment = async (req, res) => {
       await Appointment.create({
         patient: req.user._id,
         doctor: doctorId,
-        appointmentDate: selectedDate,
-        appointmentTime: cleanAppointmentTime,
+        appointmentDate:
+          selectedDate,
+        appointmentTime:
+          cleanAppointmentTime,
         symptoms: cleanSymptoms,
       });
 
     await appointment.populate(
       "doctor",
-      "name specialization hospital location consultationFee"
+      "name specialization hospital location consultationFee availableDays availableTime"
     );
+
+    // Create in-app notification
+    await createNotification({
+      user: req.user._id,
+      title: "Appointment Booked",
+      message: `Your appointment with ${
+        doctor.name ||
+        "the doctor"
+      } on ${formatDate(
+        selectedDate
+      )} at ${cleanAppointmentTime} has been booked successfully.`,
+      type: "appointment",
+      relatedId: appointment._id,
+      link: "/appointments",
+    });
 
     // Send appointment booking email
     if (req.user?.email) {
@@ -194,7 +260,8 @@ AI Healthcare
                   "
                 >
                   Hello ${
-                    req.user.name || "Patient"
+                    req.user.name ||
+                    "Patient"
                   },
                 </p>
 
@@ -230,7 +297,9 @@ AI Healthcare
 
                   <p>
                     <strong>Date:</strong>
-                    ${formatDate(selectedDate)}
+                    ${formatDate(
+                      selectedDate
+                    )}
                   </p>
 
                   <p>
@@ -273,8 +342,8 @@ AI Healthcare
                     line-height: 1.7;
                   "
                 >
-                  Please wait for confirmation from the
-                  doctor or administrator.
+                  Please wait for confirmation from
+                  the doctor or administrator.
                 </p>
               </div>
             </div>
@@ -290,7 +359,8 @@ AI Healthcare
 
     return res.status(201).json({
       success: true,
-      message: "Appointment booked successfully",
+      message:
+        "Appointment booked successfully",
       appointment,
     });
   } catch (error) {
@@ -299,14 +369,19 @@ AI Healthcare
       error.message
     );
 
-    if (error.name === "CastError") {
+    if (
+      error.name === "CastError"
+    ) {
       return res.status(400).json({
         success: false,
         message: "Invalid doctor ID",
       });
     }
 
-    if (error.name === "ValidationError") {
+    if (
+      error.name ===
+      "ValidationError"
+    ) {
       return res.status(400).json({
         success: false,
         message: error.message,
@@ -322,7 +397,10 @@ AI Healthcare
 };
 
 // Get logged-in patient's appointments
-const getMyAppointments = async (req, res) => {
+const getMyAppointments = async (
+  req,
+  res
+) => {
   try {
     const appointments =
       await Appointment.find({
@@ -357,7 +435,10 @@ const getMyAppointments = async (req, res) => {
 };
 
 // Cancel logged-in patient's appointment
-const cancelAppointment = async (req, res) => {
+const cancelAppointment = async (
+  req,
+  res
+) => {
   try {
     const appointment =
       await Appointment.findOne({
@@ -371,13 +452,16 @@ const cancelAppointment = async (req, res) => {
     if (!appointment) {
       return res.status(404).json({
         success: false,
-        message: "Appointment not found",
+        message:
+          "Appointment not found",
       });
     }
 
     if (
-      appointment.status === "completed" ||
-      appointment.status === "cancelled"
+      appointment.status ===
+        "completed" ||
+      appointment.status ===
+        "cancelled"
     ) {
       return res.status(400).json({
         success: false,
@@ -385,9 +469,28 @@ const cancelAppointment = async (req, res) => {
       });
     }
 
-    appointment.status = "cancelled";
+    appointment.status =
+      "cancelled";
 
     await appointment.save();
+
+    // Create cancellation notification
+    await createNotification({
+      user: req.user._id,
+      title:
+        "Appointment Cancelled",
+      message: `Your appointment with ${
+        appointment.doctor?.name ||
+        "the doctor"
+      } on ${formatDate(
+        appointment.appointmentDate
+      )} at ${
+        appointment.appointmentTime
+      } has been cancelled.`,
+      type: "appointment",
+      relatedId: appointment._id,
+      link: "/appointments",
+    });
 
     // Send cancellation email
     if (req.user?.email) {
@@ -404,7 +507,8 @@ Hello ${req.user.name || "Patient"},
 Your appointment has been cancelled successfully.
 
 Doctor: ${
-            appointment.doctor?.name ||
+            appointment.doctor
+              ?.name ||
             "Doctor unavailable"
           }
 Date: ${formatDate(
@@ -472,7 +576,8 @@ AI Healthcare
                   "
                 >
                   Hello ${
-                    req.user.name || "Patient"
+                    req.user.name ||
+                    "Patient"
                   },
                 </p>
 
@@ -498,7 +603,8 @@ AI Healthcare
                   <p>
                     <strong>Doctor:</strong>
                     ${
-                      appointment.doctor?.name ||
+                      appointment.doctor
+                        ?.name ||
                       "Doctor unavailable"
                     }
                   </p>
@@ -512,7 +618,9 @@ AI Healthcare
 
                   <p>
                     <strong>Time:</strong>
-                    ${appointment.appointmentTime}
+                    ${
+                      appointment.appointmentTime
+                    }
                   </p>
 
                   <p>
@@ -551,10 +659,13 @@ AI Healthcare
       error.message
     );
 
-    if (error.name === "CastError") {
+    if (
+      error.name === "CastError"
+    ) {
       return res.status(400).json({
         success: false,
-        message: "Invalid appointment ID",
+        message:
+          "Invalid appointment ID",
       });
     }
 

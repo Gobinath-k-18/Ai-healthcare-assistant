@@ -37,6 +37,9 @@ import AnalyticsDashboard from "./pages/admin/AnalyticsDashboard";
 import AIReportManagement from "./pages/admin/AIReportManagement";
 
 import ResetPassword from "./pages/ResetPassword";
+import DonorManagement from "./pages/admin/DonorManagement";
+import DonorProfile from "./pages/donor/DonorProfile";
+import MedicalHistory from "./pages/patient/MedicalHistory";
 
 const App = () => {
   return (
@@ -231,6 +234,32 @@ const App = () => {
   path="/reset-password/:token"
   element={<ResetPassword />}
 />
+<Route
+  path="/admin-donors"
+  element={<DonorManagement />}
+/>
+<Route
+  element={
+    <ProtectedRoute
+      allowedRoles={["donor"]}
+    />
+  }
+>
+  <Route
+    path="/donor-profile"
+    element={<DonorProfile />}
+  />
+
+  <Route
+    path="/incoming-blood-requests"
+    element={<IncomingBloodRequests />}
+  />
+</Route>
+<Route
+  path="/medical-history"
+  element={<MedicalHistory />}
+/>
+
     </Routes>
   );
 };

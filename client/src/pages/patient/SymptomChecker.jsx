@@ -2,24 +2,48 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import api from "../../services/api";
 
+const initialFormData = {
+  symptoms: "",
+  age: "",
+  gender: "",
+  duration: "",
+  severity: "moderate",
+  additionalInformation: "",
+};
+
 const SymptomChecker = () => {
   const navigate = useNavigate();
 
-  const [formData, setFormData] = useState({
-    symptoms: "",
-    age: "",
-    gender: "",
-    duration: "",
-    severity: "moderate",
-    additionalInformation: "",
-  });
+  const [formData, setFormData] =
+    useState(initialFormData);
 
-  const [result, setResult] = useState(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
+  const [result, setResult] =
+    useState(null);
+
+  const [
+    recommendedDoctors,
+    setRecommendedDoctors,
+  ] = useState([]);
+
+  const [
+    recommendedLoading,
+    setRecommendedLoading,
+  ] = useState(false);
+
+  const [
+    recommendedError,
+    setRecommendedError,
+  ] = useState("");
+
+  const [loading, setLoading] =
+    useState(false);
+
+  const [error, setError] =
+    useState("");
 
   const handleChange = (event) => {
-    const { name, value } = event.target;
+    const { name, value } =
+      event.target;
 
     setFormData((previousData) => ({
       ...previousData,
@@ -27,57 +51,141 @@ const SymptomChecker = () => {
     }));
   };
 
-  const handleSubmit = async (event) => {
+  const fetchRecommendedDoctors = async (
+    department
+  ) => {
+    if (!department?.trim()) {
+      setRecommendedDoctors([]);
+      return;
+    }
+
+    try {
+      setRecommendedLoading(true);
+      setRecommendedError("");
+
+      const response = await api.get(
+        "/doctors/recommended",
+        {
+          params: {
+            department:
+              department.trim(),
+          },
+        }
+      );
+
+      setRecommendedDoctors(
+        Array.isArray(
+          response.data?.doctors
+        )
+          ? response.data.doctors
+          : []
+      );
+    } catch (error) {
+      console.error(
+        "Recommended doctors error:",
+        error.response?.data ||
+          error.message
+      );
+
+      setRecommendedError(
+        error.response?.data?.message ||
+          "Unable to load recommended doctors."
+      );
+
+      setRecommendedDoctors([]);
+    } finally {
+      setRecommendedLoading(false);
+    }
+  };
+
+  const handleSubmit = async (
+    event
+  ) => {
     event.preventDefault();
 
     setError("");
     setResult(null);
+    setRecommendedDoctors([]);
+    setRecommendedError("");
 
     if (!formData.symptoms.trim()) {
-      setError("Please enter your symptoms.");
+      setError(
+        "Please enter your symptoms."
+      );
       return;
     }
 
-    if (!formData.age) {
-      setError("Please enter your age.");
+    const numericAge = Number(
+      formData.age
+    );
+
+    if (
+      !formData.age ||
+      Number.isNaN(numericAge) ||
+      numericAge < 1 ||
+      numericAge > 120
+    ) {
+      setError(
+        "Please enter a valid age between 1 and 120."
+      );
       return;
     }
 
     if (!formData.gender) {
-      setError("Please select your gender.");
+      setError(
+        "Please select your gender."
+      );
       return;
     }
 
     if (!formData.duration.trim()) {
-      setError("Please enter symptom duration.");
+      setError(
+        "Please enter symptom duration."
+      );
       return;
     }
 
     try {
       setLoading(true);
 
-      /*
-        IMPORTANT:
-        Backend route different-na indha endpoint mattum change pannunga.
-      */
-     const response = await api.post(
-  "/ai/symptom-check",
-  formData
-);
-
-      setResult(
-        response.data?.analysis ||
-          response.data?.result ||
-          response.data
+      const response = await api.post(
+        "/ai/symptom-check",
+        {
+          ...formData,
+          age: numericAge,
+          symptoms:
+            formData.symptoms.trim(),
+          duration:
+            formData.duration.trim(),
+          additionalInformation:
+            formData.additionalInformation.trim(),
+        }
       );
-    } catch (err) {
+
+      const analysis =
+        response.data?.analysis ||
+        response.data?.result ||
+        response.data;
+
+      setResult(analysis);
+
+      const department =
+        analysis?.department ||
+        analysis?.suggestedDepartment ||
+        "General Medicine";
+
+      await fetchRecommendedDoctors(
+        department
+      );
+    } catch (error) {
       console.error(
         "Symptom analysis error:",
-        err.response?.data || err.message
+        error.response?.data ||
+          error.message
       );
 
       setError(
-        err.response?.data?.message ||
+        error.response?.data?.message ||
           "Unable to analyse symptoms. Please try again."
       );
     } finally {
@@ -86,21 +194,35 @@ const SymptomChecker = () => {
   };
 
   const handleReset = () => {
-    setFormData({
-      symptoms: "",
-      age: "",
-      gender: "",
-      duration: "",
-      severity: "moderate",
-      additionalInformation: "",
-    });
-
+    setFormData(initialFormData);
     setResult(null);
+    setRecommendedDoctors([]);
+    setRecommendedError("");
     setError("");
   };
 
-  const getUrgencyStyle = (urgency) => {
-    const level = urgency?.toLowerCase();
+  const handleBookAppointment = (
+    doctor
+  ) => {
+    navigate("/book-appointment", {
+      state: {
+        doctor,
+        doctorId: doctor._id,
+        symptoms:
+          formData.symptoms.trim(),
+        department:
+          result?.department ||
+          result?.suggestedDepartment ||
+          doctor.specialization,
+      },
+    });
+  };
+
+  const getUrgencyStyle = (
+    urgency
+  ) => {
+    const level =
+      urgency?.toLowerCase();
 
     if (
       level === "emergency" ||
@@ -141,12 +263,28 @@ const SymptomChecker = () => {
     return (
       <ul style={styles.list}>
         {list.map((item, index) => (
-          <li key={`${item}-${index}`} style={styles.listItem}>
+          <li
+            key={`${item}-${index}`}
+            style={styles.listItem}
+          >
             {item}
           </li>
         ))}
       </ul>
     );
+  };
+
+  const formatAvailableDays = (
+    days
+  ) => {
+    if (
+      !Array.isArray(days) ||
+      days.length === 0
+    ) {
+      return "Not specified";
+    }
+
+    return days.join(", ");
   };
 
   return (
@@ -162,14 +300,20 @@ const SymptomChecker = () => {
           </h1>
 
           <p style={styles.headerText}>
-            Enter your symptoms to receive preliminary
-            healthcare guidance.
+            Enter your symptoms to receive
+            preliminary healthcare guidance
+            and suitable doctor
+            recommendations.
           </p>
         </div>
 
         <button
           type="button"
-          onClick={() => navigate("/patient-dashboard")}
+          onClick={() =>
+            navigate(
+              "/patient-dashboard"
+            )
+          }
           style={styles.dashboardButton}
         >
           Back to Dashboard
@@ -178,18 +322,27 @@ const SymptomChecker = () => {
 
       <main style={styles.container}>
         <section style={styles.warningCard}>
-          <div style={styles.warningIcon}>⚠️</div>
+          <div style={styles.warningIcon}>
+            ⚠️
+          </div>
 
           <div>
-            <h3 style={styles.warningTitle}>
+            <h3
+              style={styles.warningTitle}
+            >
               Medical Disclaimer
             </h3>
 
-            <p style={styles.warningText}>
-              This AI symptom checker provides preliminary
-              guidance only. It does not replace professional
-              medical diagnosis. For severe or emergency
-              symptoms, contact a hospital immediately.
+            <p
+              style={styles.warningText}
+            >
+              This AI symptom checker
+              provides preliminary guidance
+              only. It does not replace
+              professional medical diagnosis.
+              For severe or emergency
+              symptoms, contact a hospital
+              immediately.
             </p>
           </div>
         </section>
@@ -198,27 +351,44 @@ const SymptomChecker = () => {
           <section style={styles.formCard}>
             <div style={styles.cardHeader}>
               <div>
-                <h2 style={styles.cardTitle}>
+                <h2
+                  style={styles.cardTitle}
+                >
                   Describe Your Symptoms
                 </h2>
 
-                <p style={styles.cardSubtitle}>
-                  Provide complete information for better
-                  preliminary guidance.
+                <p
+                  style={
+                    styles.cardSubtitle
+                  }
+                >
+                  Provide complete information
+                  for better preliminary
+                  guidance.
                 </p>
               </div>
 
-              <div style={styles.aiIcon}>🤖</div>
+              <div style={styles.aiIcon}>
+                🤖
+              </div>
             </div>
 
             {error && (
-              <div style={styles.errorMessage}>
+              <div
+                style={
+                  styles.errorMessage
+                }
+              >
                 {error}
               </div>
             )}
 
-            <form onSubmit={handleSubmit}>
-              <div style={styles.formGroup}>
+            <form
+              onSubmit={handleSubmit}
+            >
+              <div
+                style={styles.formGroup}
+              >
                 <label
                   htmlFor="symptoms"
                   style={styles.label}
@@ -230,15 +400,25 @@ const SymptomChecker = () => {
                   id="symptoms"
                   name="symptoms"
                   rows="5"
-                  value={formData.symptoms}
+                  value={
+                    formData.symptoms
+                  }
                   onChange={handleChange}
                   placeholder="Example: I have fever, headache, body pain and cough..."
                   style={styles.textarea}
                 />
               </div>
 
-              <div style={styles.twoColumnGrid}>
-                <div style={styles.formGroup}>
+              <div
+                style={
+                  styles.twoColumnGrid
+                }
+              >
+                <div
+                  style={
+                    styles.formGroup
+                  }
+                >
                   <label
                     htmlFor="age"
                     style={styles.label}
@@ -259,7 +439,11 @@ const SymptomChecker = () => {
                   />
                 </div>
 
-                <div style={styles.formGroup}>
+                <div
+                  style={
+                    styles.formGroup
+                  }
+                >
                   <label
                     htmlFor="gender"
                     style={styles.label}
@@ -270,24 +454,41 @@ const SymptomChecker = () => {
                   <select
                     id="gender"
                     name="gender"
-                    value={formData.gender}
+                    value={
+                      formData.gender
+                    }
                     onChange={handleChange}
                     style={styles.input}
                   >
                     <option value="">
                       Select gender
                     </option>
-                    <option value="male">Male</option>
+
+                    <option value="male">
+                      Male
+                    </option>
+
                     <option value="female">
                       Female
                     </option>
-                    <option value="other">Other</option>
+
+                    <option value="other">
+                      Other
+                    </option>
                   </select>
                 </div>
               </div>
 
-              <div style={styles.twoColumnGrid}>
-                <div style={styles.formGroup}>
+              <div
+                style={
+                  styles.twoColumnGrid
+                }
+              >
+                <div
+                  style={
+                    styles.formGroup
+                  }
+                >
                   <label
                     htmlFor="duration"
                     style={styles.label}
@@ -299,14 +500,20 @@ const SymptomChecker = () => {
                     id="duration"
                     type="text"
                     name="duration"
-                    value={formData.duration}
+                    value={
+                      formData.duration
+                    }
                     onChange={handleChange}
                     placeholder="Example: 2 days"
                     style={styles.input}
                   />
                 </div>
 
-                <div style={styles.formGroup}>
+                <div
+                  style={
+                    styles.formGroup
+                  }
+                >
                   <label
                     htmlFor="severity"
                     style={styles.label}
@@ -317,14 +524,20 @@ const SymptomChecker = () => {
                   <select
                     id="severity"
                     name="severity"
-                    value={formData.severity}
+                    value={
+                      formData.severity
+                    }
                     onChange={handleChange}
                     style={styles.input}
                   >
-                    <option value="mild">Mild</option>
+                    <option value="mild">
+                      Mild
+                    </option>
+
                     <option value="moderate">
                       Moderate
                     </option>
+
                     <option value="severe">
                       Severe
                     </option>
@@ -332,7 +545,9 @@ const SymptomChecker = () => {
                 </div>
               </div>
 
-              <div style={styles.formGroup}>
+              <div
+                style={styles.formGroup}
+              >
                 <label
                   htmlFor="additionalInformation"
                   style={styles.label}
@@ -353,13 +568,17 @@ const SymptomChecker = () => {
                 />
               </div>
 
-              <div style={styles.buttonGroup}>
+              <div
+                style={styles.buttonGroup}
+              >
                 <button
                   type="submit"
                   disabled={loading}
                   style={{
                     ...styles.analyseButton,
-                    opacity: loading ? 0.7 : 1,
+                    opacity: loading
+                      ? 0.7
+                      : 1,
                     cursor: loading
                       ? "not-allowed"
                       : "pointer",
@@ -382,29 +601,55 @@ const SymptomChecker = () => {
             </form>
           </section>
 
-          <section style={styles.resultCard}>
+          <section
+            style={styles.resultCard}
+          >
             {!result ? (
-              <div style={styles.emptyResult}>
-                <div style={styles.emptyIcon}>🩺</div>
+              <div
+                style={styles.emptyResult}
+              >
+                <div
+                  style={styles.emptyIcon}
+                >
+                  🩺
+                </div>
 
-                <h2 style={styles.emptyTitle}>
-                  Your AI Guidance Will Appear Here
+                <h2
+                  style={styles.emptyTitle}
+                >
+                  Your AI Guidance Will
+                  Appear Here
                 </h2>
 
-                <p style={styles.emptyText}>
-                  Fill in your symptom details and click
-                  Analyse Symptoms.
+                <p
+                  style={styles.emptyText}
+                >
+                  Fill in your symptom
+                  details and click Analyse
+                  Symptoms.
                 </p>
               </div>
             ) : (
               <div>
-                <div style={styles.resultHeader}>
+                <div
+                  style={
+                    styles.resultHeader
+                  }
+                >
                   <div>
-                    <p style={styles.resultLabel}>
+                    <p
+                      style={
+                        styles.resultLabel
+                      }
+                    >
                       AI Preliminary Analysis
                     </p>
 
-                    <h2 style={styles.resultTitle}>
+                    <h2
+                      style={
+                        styles.resultTitle
+                      }
+                    >
                       Healthcare Guidance
                     </h2>
                   </div>
@@ -423,12 +668,24 @@ const SymptomChecker = () => {
                   )}
                 </div>
 
-                <div style={styles.resultSection}>
-                  <span style={styles.resultSectionLabel}>
+                <div
+                  style={
+                    styles.resultSection
+                  }
+                >
+                  <span
+                    style={
+                      styles.resultSectionLabel
+                    }
+                  >
                     Suggested Department
                   </span>
 
-                  <h3 style={styles.department}>
+                  <h3
+                    style={
+                      styles.department
+                    }
+                  >
                     {result.department ||
                       result.suggestedDepartment ||
                       "General Medicine"}
@@ -437,8 +694,16 @@ const SymptomChecker = () => {
 
                 {(result.possibleConditions ||
                   result.possibleCondition) && (
-                  <div style={styles.resultSection}>
-                    <h3 style={styles.resultHeading}>
+                  <div
+                    style={
+                      styles.resultSection
+                    }
+                  >
+                    <h3
+                      style={
+                        styles.resultHeading
+                      }
+                    >
                       Possible Conditions
                     </h3>
 
@@ -452,8 +717,16 @@ const SymptomChecker = () => {
                 {(result.recommendations ||
                   result.guidance ||
                   result.advice) && (
-                  <div style={styles.resultSection}>
-                    <h3 style={styles.resultHeading}>
+                  <div
+                    style={
+                      styles.resultSection
+                    }
+                  >
+                    <h3
+                      style={
+                        styles.resultHeading
+                      }
+                    >
                       Recommendations
                     </h3>
 
@@ -467,8 +740,16 @@ const SymptomChecker = () => {
 
                 {(result.warningSigns ||
                   result.redFlags) && (
-                  <div style={styles.warningResult}>
-                    <h3 style={styles.warningResultTitle}>
+                  <div
+                    style={
+                      styles.warningResult
+                    }
+                  >
+                    <h3
+                      style={
+                        styles.warningResultTitle
+                      }
+                    >
                       Warning Signs
                     </h3>
 
@@ -480,32 +761,336 @@ const SymptomChecker = () => {
                 )}
 
                 {result.summary && (
-                  <div style={styles.resultSection}>
-                    <h3 style={styles.resultHeading}>
+                  <div
+                    style={
+                      styles.resultSection
+                    }
+                  >
+                    <h3
+                      style={
+                        styles.resultHeading
+                      }
+                    >
                       Summary
                     </h3>
 
-                    <p style={styles.summaryText}>
+                    <p
+                      style={
+                        styles.summaryText
+                      }
+                    >
                       {result.summary}
                     </p>
                   </div>
                 )}
 
-                <div style={styles.resultActions}>
+                <section
+                  style={
+                    styles.recommendedSection
+                  }
+                >
+                  <div
+                    style={
+                      styles.recommendedHeader
+                    }
+                  >
+                    <div>
+                      <p
+                        style={
+                          styles.recommendedLabel
+                        }
+                      >
+                        Smart Recommendation
+                      </p>
+
+                      <h3
+                        style={
+                          styles.recommendedTitle
+                        }
+                      >
+                        Recommended Doctors
+                      </h3>
+                    </div>
+
+                    <span
+                      style={
+                        styles.doctorCountBadge
+                      }
+                    >
+                      {
+                        recommendedDoctors.length
+                      }{" "}
+                      found
+                    </span>
+                  </div>
+
+                  {recommendedLoading ? (
+                    <div
+                      style={
+                        styles.recommendedLoading
+                      }
+                    >
+                      <div
+                        style={
+                          styles.smallLoader
+                        }
+                      />
+
+                      <p>
+                        Finding suitable
+                        doctors...
+                      </p>
+                    </div>
+                  ) : recommendedError ? (
+                    <div
+                      style={
+                        styles.recommendedError
+                      }
+                    >
+                      {recommendedError}
+                    </div>
+                  ) : recommendedDoctors.length ===
+                    0 ? (
+                    <div
+                      style={
+                        styles.noDoctorsCard
+                      }
+                    >
+                      <div
+                        style={
+                          styles.noDoctorsIcon
+                        }
+                      >
+                        👨‍⚕️
+                      </div>
+
+                      <h4
+                        style={
+                          styles.noDoctorsTitle
+                        }
+                      >
+                        No matching doctors
+                        found
+                      </h4>
+
+                      <p
+                        style={
+                          styles.noDoctorsText
+                        }
+                      >
+                        You can view all
+                        verified doctors from
+                        the doctors page.
+                      </p>
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          navigate("/doctors")
+                        }
+                        style={
+                          styles.viewAllDoctorsButton
+                        }
+                      >
+                        View All Doctors
+                      </button>
+                    </div>
+                  ) : (
+                    <div
+                      style={
+                        styles.doctorsList
+                      }
+                    >
+                      {recommendedDoctors.map(
+                        (doctor) => (
+                          <article
+                            key={doctor._id}
+                            style={
+                              styles.doctorCard
+                            }
+                          >
+                            <div
+                              style={
+                                styles.doctorCardHeader
+                              }
+                            >
+                              <div
+                                style={
+                                  styles.doctorAvatar
+                                }
+                              >
+                                {doctor.name
+                                  ?.replace(
+                                    /^Dr\.?\s*/i,
+                                    ""
+                                  )
+                                  .charAt(0)
+                                  .toUpperCase() ||
+                                  "D"}
+                              </div>
+
+                              <div
+                                style={
+                                  styles.doctorNameArea
+                                }
+                              >
+                                <h3
+                                  style={
+                                    styles.doctorName
+                                  }
+                                >
+                                  {
+                                    doctor.name
+                                  }
+                                </h3>
+
+                                <p
+                                  style={
+                                    styles.specialization
+                                  }
+                                >
+                                  {
+                                    doctor.specialization
+                                  }
+                                </p>
+
+                                <p
+                                  style={
+                                    styles.qualification
+                                  }
+                                >
+                                  {
+                                    doctor.qualification
+                                  }
+                                </p>
+                              </div>
+
+                              <span
+                                style={
+                                  styles.verifiedDoctorBadge
+                                }
+                              >
+                                ✓ Verified
+                              </span>
+                            </div>
+
+                            <div
+                              style={
+                                styles.doctorDivider
+                              }
+                            />
+
+                            <div
+                              style={
+                                styles.doctorInfoGrid
+                              }
+                            >
+                              <DoctorInfo
+                                label="Experience"
+                                value={`${doctor.experience || 0} Years`}
+                              />
+
+                              <DoctorInfo
+                                label="Fee"
+                                value={`₹${doctor.consultationFee || 0}`}
+                              />
+
+                              <DoctorInfo
+                                label="Hospital"
+                                value={
+                                  doctor.hospital ||
+                                  "Not available"
+                                }
+                              />
+
+                              <DoctorInfo
+                                label="Location"
+                                value={
+                                  doctor.location ||
+                                  "Not available"
+                                }
+                              />
+
+                              <DoctorInfo
+                                label="Available Time"
+                                value={
+                                  doctor.availableTime ||
+                                  "Not specified"
+                                }
+                              />
+                            </div>
+
+                            <div
+                              style={
+                                styles.availableDaysBox
+                              }
+                            >
+                              <span
+                                style={
+                                  styles.availableDaysLabel
+                                }
+                              >
+                                Available Days
+                              </span>
+
+                              <p
+                                style={
+                                  styles.availableDaysText
+                                }
+                              >
+                                {formatAvailableDays(
+                                  doctor.availableDays
+                                )}
+                              </p>
+                            </div>
+
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleBookAppointment(
+                                  doctor
+                                )
+                              }
+                              style={
+                                styles.bookButton
+                              }
+                            >
+                              📅 Book Appointment
+                            </button>
+                          </article>
+                        )
+                      )}
+                    </div>
+                  )}
+                </section>
+
+                <div
+                  style={
+                    styles.resultActions
+                  }
+                >
                   <button
                     type="button"
-                    onClick={() => navigate("/doctors")}
-                    style={styles.doctorButton}
+                    onClick={() =>
+                      navigate("/doctors")
+                    }
+                    style={
+                      styles.doctorButton
+                    }
                   >
-                    Find Doctors
+                    View All Doctors
                   </button>
 
                   <button
                     type="button"
                     onClick={() =>
-                      navigate("/blood-donors")
+                      navigate(
+                        "/blood-donors"
+                      )
                     }
-                    style={styles.bloodButton}
+                    style={
+                      styles.bloodButton
+                    }
                   >
                     Find Blood Donors
                   </button>
@@ -515,6 +1100,27 @@ const SymptomChecker = () => {
           </section>
         </div>
       </main>
+    </div>
+  );
+};
+
+const DoctorInfo = ({
+  label,
+  value,
+}) => {
+  return (
+    <div style={styles.doctorInfoItem}>
+      <span
+        style={styles.doctorInfoLabel}
+      >
+        {label}
+      </span>
+
+      <strong
+        style={styles.doctorInfoValue}
+      >
+        {value}
+      </strong>
     </div>
   );
 };
@@ -557,13 +1163,16 @@ const styles = {
     margin: "10px 0 0",
     color: "#dbeafe",
     lineHeight: "1.6",
+    maxWidth: "700px",
   },
 
   dashboardButton: {
-    border: "1px solid rgba(255,255,255,0.5)",
+    border:
+      "1px solid rgba(255,255,255,0.5)",
     borderRadius: "10px",
     padding: "11px 16px",
-    backgroundColor: "rgba(255,255,255,0.12)",
+    backgroundColor:
+      "rgba(255,255,255,0.12)",
     color: "#ffffff",
     fontWeight: "700",
     cursor: "pointer",
@@ -571,7 +1180,7 @@ const styles = {
 
   container: {
     width: "100%",
-    maxWidth: "1250px",
+    maxWidth: "1350px",
     margin: "0 auto",
     padding: "28px 20px 60px",
     boxSizing: "border-box",
@@ -607,7 +1216,7 @@ const styles = {
   contentGrid: {
     display: "grid",
     gridTemplateColumns:
-      "repeat(auto-fit, minmax(360px, 1fr))",
+      "minmax(360px, 0.9fr) minmax(420px, 1.1fr)",
     gap: "22px",
     marginTop: "22px",
     alignItems: "start",
@@ -619,7 +1228,7 @@ const styles = {
     backgroundColor: "#ffffff",
     border: "1px solid #e2e8f0",
     boxShadow:
-      "0 10px 30px rgba(15, 23, 42, 0.07)",
+      "0 10px 30px rgba(15,23,42,0.07)",
   },
 
   resultCard: {
@@ -629,7 +1238,7 @@ const styles = {
     backgroundColor: "#ffffff",
     border: "1px solid #e2e8f0",
     boxShadow:
-      "0 10px 30px rgba(15, 23, 42, 0.07)",
+      "0 10px 30px rgba(15,23,42,0.07)",
   },
 
   cardHeader: {
@@ -860,6 +1469,244 @@ const styles = {
     margin: "10px 0 0",
     color: "#334155",
     lineHeight: "1.7",
+  },
+
+  recommendedSection: {
+    marginTop: "22px",
+    padding: "18px",
+    borderRadius: "15px",
+    backgroundColor: "#eff6ff",
+    border: "1px solid #bfdbfe",
+  },
+
+  recommendedHeader: {
+    display: "flex",
+    justifyContent: "space-between",
+    alignItems: "center",
+    gap: "15px",
+  },
+
+  recommendedLabel: {
+    margin: 0,
+    color: "#2563eb",
+    fontSize: "11px",
+    fontWeight: "800",
+    textTransform: "uppercase",
+    letterSpacing: "0.8px",
+  },
+
+  recommendedTitle: {
+    margin: "6px 0 0",
+    color: "#172554",
+    fontSize: "20px",
+  },
+
+  doctorCountBadge: {
+    padding: "7px 10px",
+    borderRadius: "999px",
+    backgroundColor: "#dbeafe",
+    color: "#1d4ed8",
+    fontSize: "11px",
+    fontWeight: "800",
+  },
+
+  recommendedLoading: {
+    minHeight: "140px",
+    display: "flex",
+    flexDirection: "column",
+    justifyContent: "center",
+    alignItems: "center",
+    color: "#64748b",
+  },
+
+  smallLoader: {
+    width: "35px",
+    height: "35px",
+    borderRadius: "50%",
+    border: "4px solid #dbeafe",
+    borderTop: "4px solid #2563eb",
+    animation: "spin 0.8s linear infinite",
+  },
+
+  recommendedError: {
+    marginTop: "15px",
+    padding: "13px",
+    borderRadius: "10px",
+    backgroundColor: "#fee2e2",
+    color: "#991b1b",
+    fontSize: "13px",
+    fontWeight: "700",
+  },
+
+  noDoctorsCard: {
+    marginTop: "15px",
+    padding: "25px",
+    borderRadius: "12px",
+    backgroundColor: "#ffffff",
+    border: "1px solid #dbeafe",
+    textAlign: "center",
+  },
+
+  noDoctorsIcon: {
+    fontSize: "35px",
+  },
+
+  noDoctorsTitle: {
+    margin: "10px 0 6px",
+    color: "#172554",
+  },
+
+  noDoctorsText: {
+    margin: 0,
+    color: "#64748b",
+    fontSize: "13px",
+    lineHeight: "1.6",
+  },
+
+  viewAllDoctorsButton: {
+    marginTop: "14px",
+    border: "none",
+    borderRadius: "9px",
+    padding: "10px 15px",
+    backgroundColor: "#2563eb",
+    color: "#ffffff",
+    fontWeight: "700",
+    cursor: "pointer",
+  },
+
+  doctorsList: {
+    marginTop: "15px",
+    display: "flex",
+    flexDirection: "column",
+    gap: "14px",
+  },
+
+  doctorCard: {
+    padding: "17px",
+    borderRadius: "13px",
+    backgroundColor: "#ffffff",
+    border: "1px solid #dbeafe",
+    boxShadow:
+      "0 6px 18px rgba(37,99,235,0.08)",
+  },
+
+  doctorCardHeader: {
+    display: "flex",
+    alignItems: "flex-start",
+    gap: "12px",
+  },
+
+  doctorAvatar: {
+    width: "48px",
+    height: "48px",
+    minWidth: "48px",
+    borderRadius: "14px",
+    backgroundColor: "#dbeafe",
+    color: "#1d4ed8",
+    display: "flex",
+    justifyContent: "center",
+    alignItems: "center",
+    fontSize: "20px",
+    fontWeight: "900",
+  },
+
+  doctorNameArea: {
+    flex: 1,
+  },
+
+  doctorName: {
+    margin: 0,
+    color: "#172554",
+    fontSize: "17px",
+  },
+
+  specialization: {
+    margin: "5px 0 0",
+    color: "#2563eb",
+    fontSize: "13px",
+    fontWeight: "700",
+  },
+
+  qualification: {
+    margin: "4px 0 0",
+    color: "#64748b",
+    fontSize: "12px",
+  },
+
+  verifiedDoctorBadge: {
+    padding: "6px 9px",
+    borderRadius: "999px",
+    backgroundColor: "#dcfce7",
+    color: "#166534",
+    fontSize: "10px",
+    fontWeight: "800",
+  },
+
+  doctorDivider: {
+    height: "1px",
+    margin: "15px 0",
+    backgroundColor: "#e2e8f0",
+  },
+
+  doctorInfoGrid: {
+    display: "grid",
+    gridTemplateColumns:
+      "repeat(2, minmax(0, 1fr))",
+    gap: "12px",
+  },
+
+  doctorInfoItem: {
+    display: "flex",
+    flexDirection: "column",
+    gap: "4px",
+  },
+
+  doctorInfoLabel: {
+    color: "#94a3b8",
+    fontSize: "10px",
+    fontWeight: "800",
+    textTransform: "uppercase",
+  },
+
+  doctorInfoValue: {
+    color: "#334155",
+    fontSize: "12px",
+    lineHeight: "1.5",
+  },
+
+  availableDaysBox: {
+    marginTop: "14px",
+    padding: "11px",
+    borderRadius: "9px",
+    backgroundColor: "#f8fafc",
+  },
+
+  availableDaysLabel: {
+    color: "#64748b",
+    fontSize: "10px",
+    fontWeight: "800",
+    textTransform: "uppercase",
+  },
+
+  availableDaysText: {
+    margin: "6px 0 0",
+    color: "#334155",
+    fontSize: "12px",
+    lineHeight: "1.5",
+  },
+
+  bookButton: {
+    width: "100%",
+    marginTop: "14px",
+    border: "none",
+    borderRadius: "9px",
+    padding: "11px 15px",
+    background:
+      "linear-gradient(135deg, #2563eb, #4f46e5)",
+    color: "#ffffff",
+    fontSize: "13px",
+    fontWeight: "800",
+    cursor: "pointer",
   },
 
   resultActions: {

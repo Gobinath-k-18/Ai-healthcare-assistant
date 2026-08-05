@@ -775,6 +775,159 @@ const deleteDoctorByAdmin = async (req, res) => {
     });
   }
 };
+const getRecommendedDoctors = async (req, res) => {
+  try {
+    const department = req.query.department
+      ?.trim();
+
+    if (!department) {
+      return res.status(400).json({
+        success: false,
+        message:
+          "Recommended department is required",
+      });
+    }
+
+    const normalizedDepartment =
+      department.toLowerCase();
+
+    let doctors = await Doctor.find({
+      isVerified: true,
+      specialization: {
+        $regex: department,
+        $options: "i",
+      },
+    })
+      .select(
+        "name email specialization qualification experience hospital location consultationFee availableDays availableTime isVerified"
+      )
+      .sort({
+        experience: -1,
+        consultationFee: 1,
+      });
+
+    // Department and specialization names sometimes differ.
+    // Apply common department mappings as fallback.
+    if (doctors.length === 0) {
+      const departmentMappings = {
+        "general medicine": [
+          "general physician",
+          "general medicine",
+          "internal medicine",
+          "physician",
+        ],
+
+        cardiology: [
+          "cardiology",
+          "cardiologist",
+        ],
+
+        dermatology: [
+          "dermatology",
+          "dermatologist",
+          "skin specialist",
+        ],
+
+        orthopedics: [
+          "orthopedics",
+          "orthopedic",
+          "orthopaedics",
+          "orthopaedic",
+        ],
+
+        neurology: [
+          "neurology",
+          "neurologist",
+        ],
+
+        pediatrics: [
+          "pediatrics",
+          "pediatrician",
+          "paediatrics",
+          "child specialist",
+        ],
+
+        gynecology: [
+          "gynecology",
+          "gynaecology",
+          "gynecologist",
+          "gynaecologist",
+        ],
+
+        ent: [
+          "ent",
+          "otorhinolaryngology",
+          "ear nose throat",
+        ],
+
+        ophthalmology: [
+          "ophthalmology",
+          "ophthalmologist",
+          "eye specialist",
+        ],
+
+        psychiatry: [
+          "psychiatry",
+          "psychiatrist",
+          "mental health",
+        ],
+
+        pulmonology: [
+          "pulmonology",
+          "pulmonologist",
+          "chest specialist",
+          "respiratory medicine",
+        ],
+
+        gastroenterology: [
+          "gastroenterology",
+          "gastroenterologist",
+        ],
+      };
+
+      const keywords =
+        departmentMappings[
+          normalizedDepartment
+        ] || [normalizedDepartment];
+
+      doctors = await Doctor.find({
+        isVerified: true,
+
+        $or: keywords.map((keyword) => ({
+          specialization: {
+            $regex: keyword,
+            $options: "i",
+          },
+        })),
+      })
+        .select(
+          "name email specialization qualification experience hospital location consultationFee availableDays availableTime isVerified"
+        )
+        .sort({
+          experience: -1,
+          consultationFee: 1,
+        });
+    }
+
+    return res.status(200).json({
+      success: true,
+      department,
+      count: doctors.length,
+      doctors,
+    });
+  } catch (error) {
+    console.error(
+      "Get recommended doctors error:",
+      error.message
+    );
+
+    return res.status(500).json({
+      success: false,
+      message:
+        "Server error while recommending doctors",
+    });
+  }
+};
 
 module.exports = {
   addDoctor,
@@ -789,4 +942,5 @@ module.exports = {
   updateDoctorVerification,
   updateDoctorByAdmin,
   deleteDoctorByAdmin,
+  getRecommendedDoctors,
 };

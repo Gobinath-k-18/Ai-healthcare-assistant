@@ -1,5 +1,7 @@
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
+import NotificationBell from "../../components/NotificationBell";
+
 
 const PatientDashboard = () => {
   const navigate = useNavigate();
@@ -7,19 +9,23 @@ const PatientDashboard = () => {
 
   const handleLogout = () => {
     logout();
-    navigate("/login", { replace: true });
+    navigate("/login", {
+      replace: true,
+    });
   };
 
   const modules = [
     {
       title: "My Profile",
-      description: "View and update your personal details.",
+      description:
+        "View and update your personal details.",
       icon: "👤",
       path: "/profile",
     },
     {
       title: "AI Symptom Checker",
-      description: "Enter symptoms and get preliminary AI guidance.",
+      description:
+        "Enter symptoms and get preliminary AI guidance.",
       icon: "🤖",
       path: "/symptom-checker",
     },
@@ -31,26 +37,37 @@ const PatientDashboard = () => {
       path: "/symptom-history",
     },
     {
+      title: "Medical History",
+      description:
+        "View your appointments, AI reports, blood requests and recent healthcare activity.",
+      icon: "🗂️",
+      path: "/medical-history",
+    },
+    {
       title: "Find Doctors",
-      description: "Browse verified doctors and their specialisations.",
+      description:
+        "Browse verified doctors and their specialisations.",
       icon: "🩺",
       path: "/doctors",
     },
     {
       title: "My Appointments",
-      description: "View and manage your booked appointments.",
+      description:
+        "View and manage your booked appointments.",
       icon: "📅",
       path: "/appointments",
     },
     {
       title: "Blood Donors",
-      description: "Search for available blood donors.",
+      description:
+        "Search for verified and available blood donors.",
       icon: "🩸",
       path: "/blood-donors",
     },
     {
       title: "Blood Requests",
-      description: "Create and manage emergency blood requests.",
+      description:
+        "Create and manage emergency blood requests.",
       icon: "🚑",
       path: "/blood-requests",
     },
@@ -67,37 +84,53 @@ const PatientDashboard = () => {
           <div style={styles.logo}>🏥</div>
 
           <div>
-            <h2 style={styles.brand}>AI Healthcare</h2>
-            <p style={styles.brandSubtitle}>Patient Portal</p>
+            <h2 style={styles.brand}>
+              AI Healthcare
+            </h2>
+
+            <p style={styles.brandSubtitle}>
+              Patient Portal
+            </p>
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={handleLogout}
-          style={styles.logoutButton}
-        >
-          Logout
-        </button>
+        <div style={styles.navActions}>
+          <NotificationBell />
+
+          <button
+            type="button"
+            onClick={handleLogout}
+            style={styles.logoutButton}
+          >
+            Logout
+          </button>
+        </div>
       </header>
 
       <main style={styles.container}>
         <section style={styles.welcomeCard}>
           <div>
-            <p style={styles.welcomeLabel}>Welcome back</p>
+            <p style={styles.welcomeLabel}>
+              Welcome back
+            </p>
 
             <h1 style={styles.welcomeTitle}>
               Hello, {user?.name || "Patient"} 👋
             </h1>
 
             <p style={styles.welcomeText}>
-              Manage your healthcare services from one secure dashboard.
+              Manage your healthcare services,
+              appointments, AI reports and
+              emergency support from one secure
+              dashboard.
             </p>
           </div>
 
           <div style={styles.userCard}>
             <div style={styles.userAvatar}>
-              {(user?.name || "P").charAt(0).toUpperCase()}
+              {(user?.name || "P")
+                .charAt(0)
+                .toUpperCase()}
             </div>
 
             <div>
@@ -106,7 +139,8 @@ const PatientDashboard = () => {
               </p>
 
               <p style={styles.userEmail}>
-                {user?.email || "Email not available"}
+                {user?.email ||
+                  "Email not available"}
               </p>
             </div>
           </div>
@@ -115,10 +149,13 @@ const PatientDashboard = () => {
         <section style={styles.section}>
           <div style={styles.sectionHeader}>
             <div>
-              <h2 style={styles.sectionTitle}>Patient Modules</h2>
+              <h2 style={styles.sectionTitle}>
+                Patient Modules
+              </h2>
 
               <p style={styles.sectionSubtitle}>
-                Select a service to continue.
+                Select a healthcare service to
+                continue.
               </p>
             </div>
           </div>
@@ -128,36 +165,50 @@ const PatientDashboard = () => {
               <button
                 key={module.title}
                 type="button"
-                onClick={() => handleModuleClick(module)}
+                onClick={() =>
+                  handleModuleClick(module)
+                }
                 style={styles.moduleCard}
                 onMouseEnter={(event) => {
                   event.currentTarget.style.transform =
                     "translateY(-3px)";
+
                   event.currentTarget.style.boxShadow =
                     "0 14px 30px rgba(15, 23, 42, 0.12)";
                 }}
                 onMouseLeave={(event) => {
                   event.currentTarget.style.transform =
                     "translateY(0)";
+
                   event.currentTarget.style.boxShadow =
                     "0 8px 24px rgba(15, 23, 42, 0.06)";
                 }}
               >
-                <div style={styles.iconBox}>{module.icon}</div>
+                <div style={styles.iconBox}>
+                  {module.icon}
+                </div>
 
                 <div style={styles.moduleContent}>
-                  <div style={styles.moduleTitleRow}>
+                  <div
+                    style={styles.moduleTitleRow}
+                  >
                     <h3 style={styles.moduleTitle}>
                       {module.title}
                     </h3>
                   </div>
 
-                  <p style={styles.moduleDescription}>
+                  <p
+                    style={
+                      styles.moduleDescription
+                    }
+                  >
                     {module.description}
                   </p>
                 </div>
 
-                <span style={styles.arrow}>→</span>
+                <span style={styles.arrow}>
+                  →
+                </span>
               </button>
             ))}
           </div>
@@ -185,7 +236,8 @@ const styles = {
     justifyContent: "space-between",
     alignItems: "center",
     gap: "20px",
-    boxShadow: "0 4px 15px rgba(15, 23, 42, 0.05)",
+    boxShadow:
+      "0 4px 15px rgba(15, 23, 42, 0.05)",
   },
 
   brandSection: {
@@ -218,6 +270,12 @@ const styles = {
     fontSize: "12px",
   },
 
+  navActions: {
+    display: "flex",
+    alignItems: "center",
+    gap: "14px",
+  },
+
   logoutButton: {
     border: "none",
     borderRadius: "9px",
@@ -248,7 +306,8 @@ const styles = {
     alignItems: "center",
     gap: "25px",
     flexWrap: "wrap",
-    boxShadow: "0 15px 35px rgba(37, 99, 235, 0.25)",
+    boxShadow:
+      "0 15px 35px rgba(37, 99, 235, 0.25)",
   },
 
   welcomeLabel: {
@@ -276,8 +335,10 @@ const styles = {
     minWidth: "250px",
     borderRadius: "16px",
     padding: "18px",
-    backgroundColor: "rgba(255, 255, 255, 0.14)",
-    border: "1px solid rgba(255, 255, 255, 0.2)",
+    backgroundColor:
+      "rgba(255, 255, 255, 0.14)",
+    border:
+      "1px solid rgba(255, 255, 255, 0.2)",
     display: "flex",
     alignItems: "center",
     gap: "14px",
@@ -331,7 +392,8 @@ const styles = {
 
   grid: {
     display: "grid",
-    gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))",
+    gridTemplateColumns:
+      "repeat(auto-fit, minmax(300px, 1fr))",
     gap: "18px",
   },
 
@@ -346,9 +408,11 @@ const styles = {
     display: "flex",
     alignItems: "center",
     gap: "16px",
-    boxShadow: "0 8px 24px rgba(15, 23, 42, 0.06)",
+    boxShadow:
+      "0 8px 24px rgba(15, 23, 42, 0.06)",
     cursor: "pointer",
-    transition: "transform 0.2s ease, box-shadow 0.2s ease",
+    transition:
+      "transform 0.2s ease, box-shadow 0.2s ease",
   },
 
   iconBox: {
