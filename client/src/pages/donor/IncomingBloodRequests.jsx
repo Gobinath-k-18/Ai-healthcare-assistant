@@ -482,7 +482,7 @@ const IncomingBloodRequests = () => {
                     </p>
                   </div>
                 )}
-
+{/* for an blood incomoing */}
                 {request.status === "pending" ? (
                   <div style={styles.responseSection}>
                     <label
